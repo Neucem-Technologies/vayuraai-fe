@@ -45,20 +45,29 @@ import { toast } from "sonner";
 const AUDIT_ACTION_OPTIONS: { value: string; label: string }[] = [
   { value: "all", label: "All actions" },
   { value: "upload_created", label: "Upload created" },
+  { value: "pipeline_step_completed", label: "Pipeline step completed" },
   { value: "review_draft_saved", label: "Review draft saved" },
   { value: "review_approved", label: "Review approved" },
   { value: "review_rejected", label: "Review rejected" },
+  { value: "activity_record_revised", label: "Activity record revised" },
+  { value: "evidence_attached", label: "Evidence attached" },
   { value: "report_created", label: "Report created" },
   { value: "report_submitted", label: "Report submitted" },
+  { value: "report_viewed", label: "Report viewed" },
   { value: "report_downloaded", label: "Report downloaded" },
+  { value: "emission_factor_synced", label: "Emission factor synced" },
+  { value: "factor_overridden", label: "Factor overridden" },
   { value: "period_closed", label: "Period closed" },
   { value: "period_reopened", label: "Period reopened" },
   { value: "assurance_pack_downloaded", label: "Assurance pack downloaded" },
   { value: "verifier_invited", label: "Verifier invited" },
   { value: "verification_opened", label: "Verification opened" },
   { value: "verification_closed", label: "Verification closed" },
-  { value: "evidence_attached", label: "Evidence attached" },
 ];
+
+const AUDIT_ACTION_LABEL = Object.fromEntries(
+  AUDIT_ACTION_OPTIONS.filter((o) => o.value !== "all").map((o) => [o.value, o.label]),
+) as Record<string, string>;
 
 function formatWhen(iso: string): string {
   return new Date(iso).toLocaleString("en-IN", {
@@ -68,6 +77,10 @@ function formatWhen(iso: string): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function formatAuditAction(action: string): string {
+  return AUDIT_ACTION_LABEL[action] ?? action.replace(/_/g, " ");
 }
 
 export default function SettingsControls() {
@@ -89,6 +102,11 @@ export default function SettingsControls() {
     to?: string;
     action?: string;
   }>({ from: defaultFy.periodStart, to: defaultFy.periodEnd });
+  const [auditExtra, setAuditExtra] = useState<
+    Awaited<ReturnType<typeof listAuditEvents>>["events"]
+  >([]);
+  const [auditCursor, setAuditCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const periods = useQuery({
     queryKey: ["reporting-periods", orgId],
@@ -108,9 +126,17 @@ export default function SettingsControls() {
     enabled: !!orgId,
   });
 
+  const auditEvents = useMemo(
+    () => [...(audits.data?.events ?? []), ...auditExtra],
+    [audits.data?.events, auditExtra],
+  );
+  const nextCursor = auditExtra.length > 0 ? auditCursor : audits.data?.nextCursor ?? null;
+
   const fyPresets = useMemo(() => listRecentFys(4), []);
 
   const applyAuditFilters = () => {
+    setAuditExtra([]);
+    setAuditCursor(null);
     setAuditFilters({
       from: auditFromDraft || undefined,
       to: auditToDraft || undefined,
@@ -122,7 +148,56 @@ export default function SettingsControls() {
     setAuditFromDraft("");
     setAuditToDraft("");
     setAuditActionDraft("all");
+    setAuditExtra([]);
+    setAuditCursor(null);
     setAuditFilters({});
+  };
+
+  const loadMoreAudits = async () => {
+    if (!orgId || !nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await listAuditEvents(orgId, {
+        limit: 50,
+        cursor: nextCursor,
+        from: auditFilters.from,
+        to: auditFilters.to,
+        action: auditFilters.action,
+      });
+      setAuditExtra((prev) => [...prev, ...page.events]);
+      setAuditCursor(page.nextCursor);
+    } catch (e) {
+      toast.error("Could not load more events", {
+        description: e instanceof Error ? e.message : "Try again.",
+      });
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const exportAuditCsv = () => {
+    const header = ["when", "action", "entityType", "entityId", "summary", "actorUserId"];
+    const rows = auditEvents.map((ev) =>
+      [
+        ev.createdAt,
+        ev.action,
+        ev.entityType,
+        ev.entityId,
+        ev.summary ?? "",
+        ev.actorUserId,
+      ]
+        .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
+        .join(","),
+    );
+    const blob = new Blob([[header.join(","), ...rows].join("\n")], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "audit-log.csv";
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const upsert = useMutation({
@@ -431,6 +506,8 @@ export default function SettingsControls() {
                 onClick={() => {
                   setAuditFromDraft(fy.periodStart);
                   setAuditToDraft(fy.periodEnd);
+                  setAuditExtra([]);
+                  setAuditCursor(null);
                   setAuditFilters({
                     from: fy.periodStart,
                     to: fy.periodEnd,
@@ -441,6 +518,22 @@ export default function SettingsControls() {
                 {fy.label}
               </Button>
             ))}
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">
+              Showing {auditEvents.length} event{auditEvents.length === 1 ? "" : "s"}
+              {nextCursor ? " (more available)" : ""}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={auditEvents.length === 0}
+              onClick={exportAuditCsv}
+            >
+              <Download className="w-4 h-4 mr-2" />
+              Export CSV
+            </Button>
           </div>
           <div className="rounded-md border overflow-hidden">
             <Table>
@@ -467,7 +560,7 @@ export default function SettingsControls() {
                     </TableCell>
                   </TableRow>
                 )}
-                {!audits.isLoading && !audits.isError && (audits.data?.events.length ?? 0) === 0 && (
+                {!audits.isLoading && !audits.isError && auditEvents.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={3} className="text-sm text-muted-foreground">
                       No audit events for these filters. New uploads, approvals, reports, and verification
@@ -475,12 +568,14 @@ export default function SettingsControls() {
                     </TableCell>
                   </TableRow>
                 )}
-                {audits.data?.events.map((ev) => (
+                {auditEvents.map((ev) => (
                   <TableRow key={ev.id}>
                     <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                       {formatWhen(ev.createdAt)}
                     </TableCell>
-                    <TableCell className="text-sm font-medium">{ev.action}</TableCell>
+                    <TableCell className="text-sm font-medium">
+                      {formatAuditAction(ev.action)}
+                    </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {ev.summary ?? `${ev.entityType} ${ev.entityId}`}
                     </TableCell>
@@ -489,6 +584,17 @@ export default function SettingsControls() {
               </TableBody>
             </Table>
           </div>
+          {nextCursor && (
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full"
+              disabled={loadingMore}
+              onClick={() => void loadMoreAudits()}
+            >
+              {loadingMore ? "Loading…" : "Load more"}
+            </Button>
+          )}
         </CardContent>
       </Card>
     </>
