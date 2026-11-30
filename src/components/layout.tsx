@@ -17,6 +17,7 @@ import {
   Building2,
   ArrowLeftRight,
   Leaf,
+  Truck,
   UserSearch,
   ClipboardList,
 } from "lucide-react";
@@ -87,6 +88,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     { icon: Cloud, label: "Emissions", href: "/emissions" },
     { icon: FileText, label: "Reports", href: "/reports" },
     { icon: Leaf, label: "Offsets", href: "/offsets" },
+    { icon: Truck, label: "Vendors", href: "/vendors" },
     { icon: Building, label: isSme ? "My Organisation" : "Client Profile", href: "/settings/organization" },
     { icon: ClipboardList, label: "Controls", href: "/settings/controls" },
     ...(isSme

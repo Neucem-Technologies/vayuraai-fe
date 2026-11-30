@@ -29,6 +29,8 @@ import Processing from "@/pages/processing";
 import Emissions from "@/pages/emissions";
 import Reports from "@/pages/reports";
 import Offsets from "@/pages/offsets";
+import Vendors from "@/pages/vendors";
+import VendorForm from "@/pages/vendor-form";
 import FindConsultants from "@/pages/find-consultants";
 import Billing from "@/pages/billing";
 
@@ -210,6 +212,7 @@ function Router() {
       <Route path="/accept-client-invite" component={AcceptClientInvite} />
       <Route path="/accept-team-invite" component={AcceptTeamInvite} />
       <Route path="/accept-verifier-invite" component={AcceptVerifierInvite} />
+      <Route path="/vendor-form" component={VendorForm} />
 
       <Route path="/billing" component={Billing} />
 
@@ -227,6 +230,7 @@ function Router() {
       <Route path="/emissions" component={() => <ProtectedRoute component={Emissions} requireActiveClient />} />
       <Route path="/reports" component={() => <ProtectedRoute component={Reports} requireActiveClient />} />
       <Route path="/offsets" component={() => <ProtectedRoute component={Offsets} requireActiveClient />} />
+      <Route path="/vendors" component={() => <ProtectedRoute component={Vendors} requireActiveClient />} />
       <Route path="/find-consultants" component={() => <ProtectedRoute component={FindConsultants} />} />
       <Route path="/settings/organization" component={() => <ProtectedRoute component={SettingsOrganization} requireActiveClient />} />
       <Route path="/settings/users" component={() => <ProtectedRoute component={SettingsUsers} />} />

@@ -13,3 +13,4 @@ export * from './consultants.js';
 export * from './billing.js';
 export * from './facilities.js';
 export * from './report-boundary.js';
+export * from './vendors.js';

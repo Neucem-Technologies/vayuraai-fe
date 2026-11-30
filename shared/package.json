@@ -19,6 +19,7 @@
     "./consultants": "./consultants.ts",
     "./billing": "./billing.ts",
     "./facilities": "./facilities.ts",
-    "./report-boundary": "./report-boundary.ts"
+    "./report-boundary": "./report-boundary.ts",
+    "./vendors": "./vendors.ts"
   }
 }
