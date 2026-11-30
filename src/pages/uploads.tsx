@@ -194,6 +194,7 @@ export default function Uploads() {
       await queryClient.invalidateQueries({ queryKey: ['uploads'] });
       await queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
       await queryClient.invalidateQueries({ queryKey: ['portfolioStats'] });
+      await queryClient.invalidateQueries({ queryKey: ['completeness'] });
       const first = created[0];
       if (first) setLocation(`/uploads/processing/${first.id}`);
     },

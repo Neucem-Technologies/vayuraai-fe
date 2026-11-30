@@ -29,6 +29,7 @@ import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { DataCompletenessCard } from "@/components/data-completeness-card";
 import { useDashboardStats } from "@/hooks/use-data";
 import { useActiveClient } from "@/hooks/use-active-client";
 import { useAuthStore, useIsSmeWorkspace } from "@/hooks/use-auth";
@@ -136,6 +137,12 @@ export default function Dashboard() {
           </Button>
         }
       />
+
+      {activeClient?.id ? (
+        <div className="mb-6">
+          <DataCompletenessCard orgId={activeClient.id} />
+        </div>
+      ) : null}
 
       {isSme ? (
         <Card className="mb-6 border-primary/20 bg-primary/5">

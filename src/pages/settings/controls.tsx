@@ -38,6 +38,7 @@ import {
   reopenReportingPeriod,
   upsertReportingPeriod,
 } from "@/lib/controls-api";
+import { DataCompletenessCard } from "@/components/data-completeness-card";
 import { listRecentFys, readStoredReportingFy } from "@/lib/reporting-fy";
 import { toast } from "sonner";
 
@@ -180,6 +181,10 @@ export default function SettingsControls() {
         title="Controls & assurance"
         subtitle="Close reporting periods, review the audit trail, and export an assurance evidence pack."
       />
+
+      <div className="mb-4">
+        <DataCompletenessCard orgId={orgId} />
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
