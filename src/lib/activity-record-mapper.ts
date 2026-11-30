@@ -20,6 +20,7 @@ export function activityRecordToEmission(row: ActivityRecordDto): EmissionRecord
     factorRegion: row.factorRegion,
     kgCO2e: row.kgCO2e,
     sourceDoc: row.sourceFilename,
+    sourceUploadId: row.documentUploadId,
     status: 'Approved',
     approvedBy: row.approvedByUserId ? 'Team member' : undefined,
     approvedAt: row.approvedAt,

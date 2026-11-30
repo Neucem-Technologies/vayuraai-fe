@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Search,
   Filter,
@@ -7,7 +8,10 @@ import {
   ChevronLeft,
   ChevronRight,
   TrendingUp,
+  Paperclip,
+  Loader2,
 } from "lucide-react";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -37,18 +41,92 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useEmissions, useFacilities } from "@/hooks/use-data";
+import { useActiveClientStore } from "@/hooks/use-active-client-store";
 import { formatEmissionMass } from "@/lib/format-emissions";
+import {
+  attachActivityEvidence,
+  fetchActivityEvidenceContent,
+  fetchUploadContent,
+  listActivityEvidence,
+} from "@/lib/uploads-api";
 import type { EmissionRecord } from "@/lib/mock-data";
 
 export default function Emissions() {
   const { data: emissions, isLoading } = useEmissions();
   const { data: orgFacilities = [] } = useFacilities();
+  const orgId = useActiveClientStore((s) => s.activeClientId);
+  const queryClient = useQueryClient();
+  const evidenceInputRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const [scope, setScope] = useState("all");
   const [facility, setFacility] = useState("all");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<EmissionRecord | null>(null);
+  const [sourceBusy, setSourceBusy] = useState(false);
   const PAGE_SIZE = 12;
+
+  const evidenceQuery = useQuery({
+    queryKey: ["activity-evidence", orgId, selected?.id],
+    queryFn: () => listActivityEvidence(orgId!, selected!.id),
+    enabled: Boolean(orgId && selected?.id),
+  });
+
+  const attachMutation = useMutation({
+    mutationFn: (file: File) => attachActivityEvidence(orgId!, selected!.id, file),
+    onSuccess: () => {
+      toast.success("Evidence attached");
+      void queryClient.invalidateQueries({
+        queryKey: ["activity-evidence", orgId, selected?.id],
+      });
+    },
+    onError: (e: unknown) => {
+      toast.error("Could not attach evidence", {
+        description: e instanceof Error ? e.message : "Try again.",
+      });
+    },
+  });
+
+  const downloadSource = async () => {
+    if (!orgId || !selected?.sourceUploadId) return;
+    setSourceBusy(true);
+    try {
+      const content = await fetchUploadContent(orgId, selected.sourceUploadId, {
+        download: true,
+      });
+      const a = document.createElement("a");
+      a.href = content.objectUrl;
+      a.download = content.filename || selected.sourceDoc;
+      a.click();
+      URL.revokeObjectURL(content.objectUrl);
+    } catch (e) {
+      toast.error("Download failed", {
+        description: e instanceof Error ? e.message : "Try again.",
+      });
+    } finally {
+      setSourceBusy(false);
+    }
+  };
+
+  const downloadEvidence = async (attachmentId: string) => {
+    if (!orgId || !selected) return;
+    try {
+      const content = await fetchActivityEvidenceContent(
+        orgId,
+        selected.id,
+        attachmentId,
+        { download: true },
+      );
+      const a = document.createElement("a");
+      a.href = content.objectUrl;
+      a.download = content.filename;
+      a.click();
+      URL.revokeObjectURL(content.objectUrl);
+    } catch (e) {
+      toast.error("Download failed", {
+        description: e instanceof Error ? e.message : "Try again.",
+      });
+    }
+  };
 
   const facilities = useMemo(
     () =>
@@ -330,9 +408,69 @@ export default function Emissions() {
                 </div>
                 <div>
                   <div className="text-xs uppercase tracking-wider text-muted-foreground font-medium mb-1">Source document</div>
-                  <Button variant="outline" size="sm" className="w-full justify-start">
-                    <Eye className="w-4 h-4 mr-2" /> {selected.sourceDoc}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full justify-start"
+                    disabled={!selected.sourceUploadId || sourceBusy}
+                    onClick={() => void downloadSource()}
+                  >
+                    {sourceBusy ? (
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    ) : (
+                      <Download className="w-4 h-4 mr-2" />
+                    )}
+                    {selected.sourceDoc || "Original upload"}
                   </Button>
+                </div>
+                <div>
+                  <div className="text-xs uppercase tracking-wider text-muted-foreground font-medium mb-2">
+                    Supplemental evidence
+                  </div>
+                  <div className="space-y-2">
+                    {(evidenceQuery.data ?? []).length === 0 && !evidenceQuery.isLoading && (
+                      <p className="text-xs text-muted-foreground">
+                        No extra files yet. Attach invoices, meter photos, or supporting docs.
+                      </p>
+                    )}
+                    {(evidenceQuery.data ?? []).map((att) => (
+                      <Button
+                        key={att.id}
+                        variant="outline"
+                        size="sm"
+                        className="w-full justify-start"
+                        onClick={() => void downloadEvidence(att.id)}
+                      >
+                        <Paperclip className="w-4 h-4 mr-2 shrink-0" />
+                        <span className="truncate">{att.originalFilename}</span>
+                      </Button>
+                    ))}
+                    <input
+                      ref={evidenceInputRef}
+                      type="file"
+                      className="hidden"
+                      accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.xlsx,.xls,.txt,.tsv"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (file) attachMutation.mutate(file);
+                      }}
+                    />
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="w-full"
+                      disabled={!orgId || attachMutation.isPending}
+                      onClick={() => evidenceInputRef.current?.click()}
+                    >
+                      {attachMutation.isPending ? (
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      ) : (
+                        <Paperclip className="w-4 h-4 mr-2" />
+                      )}
+                      Attach evidence
+                    </Button>
+                  </div>
                 </div>
                 <div>
                   <div className="text-xs uppercase tracking-wider text-muted-foreground font-medium mb-2">Approval</div>

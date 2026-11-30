@@ -4,6 +4,9 @@ import type {
   ActivityRecordsListResponse,
   ApproveUploadRequest,
   ApproveUploadResponse,
+  EvidenceAttachmentDto,
+  EvidenceAttachmentResponse,
+  EvidenceAttachmentsListResponse,
   ExtractedLineItemDto,
   RejectUploadRequest,
   RejectUploadResponse,
@@ -24,6 +27,7 @@ export type {
   UploadDetailResponse,
   ReviewLineInput,
   ActivityRecordDto,
+  EvidenceAttachmentDto,
 };
 
 export async function listUploads(orgId: string): Promise<UploadDto[]> {
@@ -154,6 +158,76 @@ export async function fetchUploadContent(
   const disposition = res.headers.get('content-disposition') || '';
   const match = /filename="([^"]+)"/i.exec(disposition);
   const filename = match?.[1] ?? 'document';
+  const blob = await res.blob();
+  return {
+    blob,
+    mimeType,
+    filename,
+    objectUrl: URL.createObjectURL(blob),
+  };
+}
+
+export async function listActivityEvidence(
+  orgId: string,
+  activityRecordId: string,
+): Promise<EvidenceAttachmentDto[]> {
+  const data = await apiFetch<EvidenceAttachmentsListResponse>(
+    `/api/v1/organisations/${orgId}/activity-records/${activityRecordId}/evidence`,
+    {},
+  );
+  return data.attachments;
+}
+
+export async function attachActivityEvidence(
+  orgId: string,
+  activityRecordId: string,
+  file: File,
+  note?: string,
+): Promise<EvidenceAttachmentDto> {
+  const form = new FormData();
+  form.append('evidence', file);
+  if (note?.trim()) form.append('note', note.trim());
+  const data = await apiFetch<EvidenceAttachmentResponse>(
+    `/api/v1/organisations/${orgId}/activity-records/${activityRecordId}/evidence`,
+    {
+      method: 'POST',
+      body: form,
+    },
+  );
+  return data.attachment;
+}
+
+export async function fetchActivityEvidenceContent(
+  orgId: string,
+  activityRecordId: string,
+  attachmentId: string,
+  options?: { download?: boolean },
+): Promise<UploadContent> {
+  const baseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+  if (!baseUrl) throw new Error('VITE_API_BASE_URL is not set.');
+  const qs = options?.download ? '?download=1' : '';
+  const res = await fetch(
+    `${baseUrl}/api/v1/organisations/${orgId}/activity-records/${activityRecordId}/evidence/${attachmentId}/content${qs}`,
+    {
+      credentials: 'include',
+      cache: 'no-store',
+    },
+  );
+  if (!res.ok) {
+    let message = 'Could not load the evidence file.';
+    try {
+      const json = (await res.json()) as { error?: { message?: string } };
+      if (json?.error?.message) message = json.error.message;
+    } catch {
+      /* ignore */
+    }
+    throw new Error(message);
+  }
+
+  const mimeType = res.headers.get('content-type') || 'application/octet-stream';
+  const disposition = res.headers.get('content-disposition') || '';
+  const match = /filename="([^"]+)"/i.exec(disposition);
+  const filename = match?.[1] ?? 'evidence';
   const blob = await res.blob();
   return {
     blob,

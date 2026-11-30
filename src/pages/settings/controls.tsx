@@ -57,6 +57,7 @@ const AUDIT_ACTION_OPTIONS: { value: string; label: string }[] = [
   { value: "verifier_invited", label: "Verifier invited" },
   { value: "verification_opened", label: "Verification opened" },
   { value: "verification_closed", label: "Verification closed" },
+  { value: "evidence_attached", label: "Evidence attached" },
 ];
 
 function formatWhen(iso: string): string {

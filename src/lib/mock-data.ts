@@ -196,6 +196,8 @@ export interface EmissionRecord {
   factorRegion?: string;
   kgCO2e: number;
   sourceDoc: string;
+  /** Source DocumentUpload id — used to download the original invoice/file. */
+  sourceUploadId?: string;
   status: "Approved" | "Ready for Approval" | "Needs Review";
   approvedBy?: string;
   approvedAt?: string;

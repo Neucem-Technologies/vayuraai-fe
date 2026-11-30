@@ -137,3 +137,18 @@ export type ActivityRecordDto = {
 };
 
 export type ActivityRecordsListResponse = { records: ActivityRecordDto[] };
+
+export type EvidenceAttachmentDto = {
+  id: string;
+  organisationId: string;
+  activityRecordId: string;
+  originalFilename: string;
+  mimeType: string;
+  sizeBytes: number;
+  note: string;
+  createdByUserId: string;
+  createdAt: string;
+};
+
+export type EvidenceAttachmentsListResponse = { attachments: EvidenceAttachmentDto[] };
+export type EvidenceAttachmentResponse = { attachment: EvidenceAttachmentDto };
