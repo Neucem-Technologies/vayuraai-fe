@@ -33,8 +33,12 @@ export default function VerifierInbox() {
             <button type="button" className="underline" onClick={() => inbox.refetch()}>Try again</button>
           </CardContent>
         ) : (inbox.data?.threads.length ?? 0) === 0 ? (
-          <CardContent className="py-10 text-sm text-muted-foreground">
-            No requests yet. When a consultant asks you to review a client, it will show up here and in your email.
+          <CardContent className="py-10 space-y-2 text-sm text-muted-foreground">
+            <p className="font-medium text-foreground">You&apos;re onboarded — no review requests yet</p>
+            <p>
+              Accepting the invite only sets up your verifier workspace. When the consulting firm opens a
+              verification request for a client, it will appear here and in your email.
+            </p>
           </CardContent>
         ) : (
           <div className="divide-y">
