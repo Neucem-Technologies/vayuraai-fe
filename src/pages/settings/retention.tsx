@@ -33,9 +33,15 @@ function draftFromSettings(settings: RetentionSettings): Draft {
   };
 }
 
-function asJsonNumber(value: string): number | null {
+const FIELD_LABEL: Record<keyof Draft, string> = {
+  rejectedDraftDays: "rejected drafts (days)",
+  runHistoryMonths: "run history (months)",
+  fingerprintMonths: "fingerprints (months)",
+};
+
+function wholeNumber(value: string): number | null {
   const trimmed = value.trim();
-  if (trimmed === "" || !Number.isFinite(Number(trimmed))) return null;
+  if (!/^-?\d+$/.test(trimmed)) return null;
   return Number(trimmed);
 }
 
@@ -47,6 +53,7 @@ export default function SettingsRetention() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [draftOrgId, setDraftOrgId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof Draft, string>>>({});
 
   const retention = useQuery({
     queryKey: ["integrations", orgId, "retention"],
@@ -59,16 +66,10 @@ export default function SettingsRetention() {
   const values = draft && draftOrgId === orgId ? draft : saved ? draftFromSettings(saved) : null;
 
   const save = useMutation({
-    mutationFn: () => {
-      if (!values) throw new Error("Retention settings are not loaded.");
-      return saveRetentionSettings(orgId!, {
-        rejectedDraftDays: asJsonNumber(values.rejectedDraftDays),
-        runHistoryMonths: asJsonNumber(values.runHistoryMonths),
-        fingerprintMonths: asJsonNumber(values.fingerprintMonths),
-      });
-    },
+    mutationFn: (input: RetentionSettings) => saveRetentionSettings(orgId!, input),
     onSuccess: (settings) => {
       setFormError(null);
+      setFieldErrors({});
       setDraft(null);
       setDraftOrgId(null);
       queryClient.setQueryData(["integrations", orgId, "retention"], settings);
@@ -82,6 +83,30 @@ export default function SettingsRetention() {
     setDraft({ ...base, [key]: value });
     setDraftOrgId(orgId);
     setFormError(null);
+    setFieldErrors((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const submit = () => {
+    if (!values || !orgId) return;
+    const rejectedDraftDays = wholeNumber(values.rejectedDraftDays);
+    const runHistoryMonths = wholeNumber(values.runHistoryMonths);
+    const fingerprintMonths = wholeNumber(values.fingerprintMonths);
+    const nextErrors: Partial<Record<keyof Draft, string>> = {};
+    if (rejectedDraftDays === null) nextErrors.rejectedDraftDays = `Enter a whole number for ${FIELD_LABEL.rejectedDraftDays}.`;
+    if (runHistoryMonths === null) nextErrors.runHistoryMonths = `Enter a whole number for ${FIELD_LABEL.runHistoryMonths}.`;
+    if (fingerprintMonths === null) nextErrors.fingerprintMonths = `Enter a whole number for ${FIELD_LABEL.fingerprintMonths}.`;
+    if (rejectedDraftDays === null || runHistoryMonths === null || fingerprintMonths === null) {
+      setFieldErrors(nextErrors);
+      setFormError(null);
+      return;
+    }
+    setFieldErrors({});
+    save.mutate({ rejectedDraftDays, runHistoryMonths, fingerprintMonths });
   };
 
   if (!canManage || forbidden) {
@@ -146,6 +171,9 @@ export default function SettingsRetention() {
                   value={values.rejectedDraftDays}
                   onChange={(event) => update("rejectedDraftDays", event.target.value)}
                 />
+                {fieldErrors.rejectedDraftDays ? (
+                  <p className="text-sm text-destructive">{fieldErrors.rejectedDraftDays}</p>
+                ) : null}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="retention-runs">Run history (months)</Label>
@@ -155,6 +183,9 @@ export default function SettingsRetention() {
                   value={values.runHistoryMonths}
                   onChange={(event) => update("runHistoryMonths", event.target.value)}
                 />
+                {fieldErrors.runHistoryMonths ? (
+                  <p className="text-sm text-destructive">{fieldErrors.runHistoryMonths}</p>
+                ) : null}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="retention-fingerprints">Fingerprints (months)</Label>
@@ -164,9 +195,12 @@ export default function SettingsRetention() {
                   value={values.fingerprintMonths}
                   onChange={(event) => update("fingerprintMonths", event.target.value)}
                 />
+                {fieldErrors.fingerprintMonths ? (
+                  <p className="text-sm text-destructive">{fieldErrors.fingerprintMonths}</p>
+                ) : null}
               </div>
             </div>
-            <Button type="button" onClick={() => save.mutate()} disabled={save.isPending}>
+            <Button type="button" onClick={submit} disabled={save.isPending}>
               {save.isPending ? "Saving…" : "Save retention"}
             </Button>
           </CardContent>
