@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Search,
   Filter,
@@ -12,6 +13,8 @@ import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/status-badge";
 import {
@@ -37,18 +40,62 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useEmissions, useFacilities } from "@/hooks/use-data";
+import { useActiveClientStore } from "@/hooks/use-active-client-store";
+import { useAuthStore } from "@/hooks/use-auth";
 import { formatEmissionMass } from "@/lib/format-emissions";
+import { correctActivityRecord } from "@/lib/integrations-api";
+import { integrationErrorMessage } from "@/lib/integration-errors";
+import { invalidateOrgWorkspace } from "@/lib/query-invalidation";
 import type { EmissionRecord } from "@/lib/mock-data";
+import { toast } from "sonner";
 
 export default function Emissions() {
   const { data: emissions, isLoading } = useEmissions();
   const { data: orgFacilities = [] } = useFacilities();
+  const orgId = useActiveClientStore((s) => s.activeClientId);
+  const canCorrect = useAuthStore((s) => s.access?.kind === "consultant" && s.access.permissions.readOnly !== true);
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [scope, setScope] = useState("all");
   const [facility, setFacility] = useState("all");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<EmissionRecord | null>(null);
+  const [correctionDescription, setCorrectionDescription] = useState("");
+  const [correctionQuantity, setCorrectionQuantity] = useState("");
+  const [correctionUnit, setCorrectionUnit] = useState("");
+  const [correctionDate, setCorrectionDate] = useState("");
+  const [correctionError, setCorrectionError] = useState<string | null>(null);
   const PAGE_SIZE = 12;
+
+  useEffect(() => {
+    if (!selected) return;
+    setCorrectionDescription(selected.activity);
+    setCorrectionQuantity(String(selected.quantity));
+    setCorrectionUnit(selected.unit);
+    setCorrectionDate(selected.date);
+    setCorrectionError(null);
+  }, [selected]);
+
+  const correction = useMutation({
+    mutationFn: () => {
+      if (!orgId || !selected) throw new Error("Choose a client first.");
+      const quantity = Number(correctionQuantity);
+      return correctActivityRecord(orgId, selected.id, {
+        description: correctionDescription.trim(),
+        quantity,
+        unit: correctionUnit.trim(),
+        activityDate: correctionDate,
+      });
+    },
+    onSuccess: () => {
+      toast.success("Correction saved");
+      setSelected(null);
+      invalidateOrgWorkspace(queryClient, orgId);
+    },
+    onError: (error) => {
+      setCorrectionError(integrationErrorMessage(error, "Could not save this correction."));
+    },
+  });
 
   const facilities = useMemo(
     () =>
@@ -334,6 +381,47 @@ export default function Emissions() {
                     <Eye className="w-4 h-4 mr-2" /> {selected.sourceDoc}
                   </Button>
                 </div>
+                {canCorrect ? (
+                  <div className="space-y-3 border-t pt-4">
+                    <div className="text-xs uppercase tracking-wider text-muted-foreground font-medium">Correct this line</div>
+                    <p className="text-xs text-muted-foreground">
+                      A correction keeps the previous values in the audit trail. You cannot correct a line you approved, and a closed period blocks it.
+                    </p>
+                    {correctionError ? (
+                      <Alert variant="destructive">
+                        <AlertDescription>{correctionError}</AlertDescription>
+                      </Alert>
+                    ) : null}
+                    <div className="space-y-2">
+                      <Label htmlFor="correction-description">Description</Label>
+                      <Input id="correction-description" value={correctionDescription} onChange={(event) => setCorrectionDescription(event.target.value)} />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label htmlFor="correction-quantity">Quantity</Label>
+                        <Input id="correction-quantity" inputMode="decimal" value={correctionQuantity} onChange={(event) => setCorrectionQuantity(event.target.value)} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="correction-unit">Unit</Label>
+                        <Input id="correction-unit" value={correctionUnit} onChange={(event) => setCorrectionUnit(event.target.value)} />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="correction-date">Date</Label>
+                      <Input id="correction-date" type="date" value={correctionDate} onChange={(event) => setCorrectionDate(event.target.value)} />
+                    </div>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setCorrectionError(null);
+                        correction.mutate();
+                      }}
+                      disabled={correction.isPending || !orgId}
+                    >
+                      {correction.isPending ? "Saving…" : "Approve correction"}
+                    </Button>
+                  </div>
+                ) : null}
                 <div>
                   <div className="text-xs uppercase tracking-wider text-muted-foreground font-medium mb-2">Approval</div>
                   <div className="flex items-center gap-2">

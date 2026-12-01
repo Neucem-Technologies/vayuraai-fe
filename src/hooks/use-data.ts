@@ -167,6 +167,8 @@ export function useUpload(id: string) {
   });
 }
 
+const reviewPollStarted = new Map<string, number>();
+
 export function useUploadDetail(id: string) {
   const orgId = useActiveClientStore((s) => s.activeClientId);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -182,6 +184,17 @@ export function useUploadDetail(id: string) {
       if (wsConnected) return false;
       const status = query.state.data?.upload.status;
       if (status === 'queued' || status === 'processing') return 3000;
+      if (status === 'needs_review') {
+        const uploadId = query.state.data?.upload.id;
+        if (!uploadId) return false;
+        if ((query.state.data?.overlapNotices?.length ?? 0) > 0) {
+          reviewPollStarted.delete(uploadId);
+          return false;
+        }
+        const started = reviewPollStarted.get(uploadId) ?? Date.now();
+        reviewPollStarted.set(uploadId, started);
+        if (Date.now() - started < 15000) return 3000;
+      }
       return false;
     },
   });

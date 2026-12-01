@@ -76,10 +76,26 @@ export type ExtractedLineItemDto = {
 };
 
 export type UploadsListResponse = { uploads: UploadDto[] };
+export type ImportLineFlag = {
+  sourceLineId: string;
+  externalLineId: string | null;
+  flag:
+    | 'new'
+    | 'alreadyPosted'
+    | 'changedSincePosted'
+    | 'possibleDuplicate'
+    | 'previouslyRejected'
+    | 'blocked'
+    | 'skipped';
+};
+
 export type UploadDetailResponse = {
   upload: UploadDto;
   pipeline: PipelineRunDto | null;
   lineItems: ExtractedLineItemDto[];
+  /** In-app overlap notice for a Tally or Excel import. Empty for an ordinary upload. */
+  overlapNotices?: string[];
+  lineFlags?: ImportLineFlag[];
 };
 export type UploadCreateResponse = { uploads: UploadDto[] };
 

@@ -1,8 +1,8 @@
 # ERP file import — progress
 
-Frontend branch: `feat/erp-tally-live` (file import remains on `feat/erp-tally-excel` history).
+Frontend branch: `feat/erp-tally-live`.
 
-The stage checklist, decisions, migration SQL, and verification notes are maintained in the backend repo at `vayuraai-be/docs/erp/PROGRESS.md` and mirrored here after each stage.
+The full stage log, decisions, and verification notes are in `vayuraai-be/docs/erp/PROGRESS.md`, `AUDIT.md`, and `FINAL.md`. This copy matches the checklist.
 
 ## Stage checklist
 
@@ -11,24 +11,25 @@ The stage checklist, decisions, migration SQL, and verification notes are mainta
 - [x] S2 Connector foundation
 - [x] S3 Tally / Excel parsing
 - [x] S4 Calculation and conversion
-- [ ] S5 Duplicate, overlap, and correction
-- [ ] S6 Async audit, retention, worker
-- [ ] S7 Backend API
-- [ ] S8 Frontend
-- [ ] S9 Automated verification
-- [ ] S10 Self-audit
-- [ ] S11 Final report
+- [x] S5 Duplicate, overlap, and correction
+- [x] S6 Async audit, retention, worker
+- [x] S7 Backend API
+- [x] S8 Frontend
+- [x] S9 Automated verification — backend unit and scratch-database suites passed. See `vayuraai-be/docs/erp/PROGRESS.md`.
+- [x] S10 Self-audit — `vayuraai-be/docs/erp/AUDIT.md`.
+- [x] S11 Final report — `vayuraai-be/docs/erp/FINAL.md`. The production build, live worker, and browser pass are still open.
 
-## Live Tally pull
+## Frontend
 
-Frontend branch for this slice: `feat/erp-tally-live`.
+- Connectors: `/settings/connectors`, including the approved-coverage table for the selected dates.
+- Mappings: `/settings/mappings`. Firm admin only.
+- Retention: `/settings/retention`. Firm admin only.
+- Review shows the overlap notice and a per-line flag.
+- Emissions has an “Approve correction” form. The API blocks the original approver and a closed period.
 
-File import is unchanged. A firm admin (`canManageTenant`) can save a TallyPrime HTTP gateway (host, port, company name) and pull one financial year of vouchers. The pull stores the raw XML as an upload and stages lines for the existing review queue. Nothing is auto-approved. There is no password, OAuth, or credential UI. Excel file import stays on Uploads.
+Imported lines stay staged until a person approves them. There is no Zoho credential UI.
 
-## Decisions
+## Still needs a person
 
-See the backend progress log. Branch base is the current product tip, not literal `main`, because `main` has no `ReportingPeriod` or `smeSolo`.
-
-## Baseline
-
-Frontend `tsc --noEmit` was clean before feature code.
+- A corrected generic Excel file gets a new hash, so it is a new line. Product sign-off is still open.
+- Retention defaults need a human sign-off before a pilot.

@@ -26,6 +26,7 @@ import { useActiveClient } from "@/hooks/use-active-client";
 import { useAuthStore } from "@/hooks/use-auth";
 import { integrationErrorMessage, isIntegrationForbidden } from "@/lib/integration-errors";
 import {
+  getImportCoverage,
   listIntegrationConnections,
   listIntegrationRuns,
   pullTallyLive,
@@ -80,6 +81,11 @@ export default function SettingsConnectors() {
     queryKey: ["integrations", orgId, "runs"],
     queryFn: () => listIntegrationRuns(orgId!),
     enabled: !!orgId && canManage,
+  });
+  const coverage = useQuery({
+    queryKey: ["integrations", orgId, "coverage", from, to],
+    queryFn: () => getImportCoverage(orgId!, { from, to }),
+    enabled: !!orgId && canManage && !dateWindowError(from, to),
   });
 
   const live = connections.data?.find((row) => row.provider === "tally_live") ?? null;
@@ -348,10 +354,67 @@ export default function SettingsConnectors() {
 
           <Card>
             <CardHeader>
+              <CardTitle>Approved coverage</CardTitle>
+              <CardDescription>
+                Approved lines already in the ledger for the dates above, by month, category, and source.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {coverage.isLoading ? (
+                <Skeleton className="h-24 w-full" />
+              ) : coverage.isError ? (
+                <Alert variant="destructive">
+                  <AlertTitle>Could not load coverage</AlertTitle>
+                  <AlertDescription className="flex flex-col items-start gap-3">
+                    <span>{integrationErrorMessage(coverage.error, "Try again in a moment.")}</span>
+                    <Button type="button" variant="outline" size="sm" onClick={() => void coverage.refetch()}>
+                      Retry
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              ) : windowError ? (
+                <p className="text-sm text-muted-foreground">{windowError}</p>
+              ) : (coverage.data?.coverage.length ?? 0) === 0 ? (
+                <p className="text-sm text-muted-foreground">No approved lines in this date range.</p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Month</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Source</TableHead>
+                      <TableHead className="text-right">Lines</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {coverage.data?.coverage.map((row) => (
+                      <TableRow key={`${row.month}-${row.category}-${row.sourceKind}`}>
+                        <TableCell>{row.month}</TableCell>
+                        <TableCell>{row.category}</TableCell>
+                        <TableCell className="capitalize">{row.sourceKind}</TableCell>
+                        <TableCell className="text-right">{row.count}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
               <CardTitle>Recent pulls</CardTitle>
               <CardDescription>Each pull is an import run. Open it in Uploads to approve or reject lines.</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
+              {liveRuns.flatMap((run) =>
+                (run.summary?.overlapNotices ?? []).map((notice) => (
+                  <Alert key={`${run.id}-${notice}`}>
+                    <AlertTitle>Overlap</AlertTitle>
+                    <AlertDescription>{notice}</AlertDescription>
+                  </Alert>
+                )),
+              )}
               {runs.isLoading ? (
                 <Skeleton className="h-24 w-full" />
               ) : liveRuns.length === 0 ? (
