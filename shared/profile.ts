@@ -2,12 +2,12 @@ import type { MeProfile } from './auth.js';
 import type { AccessKind, UserType } from './common.js';
 import { isUnpaidSubscriptionStatus } from './billing.js';
 
-/** Workspace access mode — use for permissions and routing. */
+/** Workspace access mode â€” use for permissions and routing. */
 export function getAccessKind(profile: MeProfile): AccessKind {
   return profile.access.kind;
 }
 
-/** Signup account type — use for UI labels, not permissions. */
+/** Signup account type â€” use for UI labels, not permissions. */
 export function getUserType(profile: MeProfile): UserType {
   return profile.user.userType;
 }
@@ -34,7 +34,15 @@ export function needsBilling(profile: MeProfile): boolean {
 export function resolvePostLoginPath(
   profile: MeProfile,
   onboardingComplete: boolean,
-): '/client/dashboard' | '/verifier' | '/dashboard' | '/clients' | '/onboarding/organization' | '/onboarding/data-sources' | '/onboarding/industry' | '/billing' {
+):
+  | '/client/dashboard'
+  | '/verifier'
+  | '/dashboard'
+  | '/clients'
+  | '/onboarding/organization'
+  | '/onboarding/industry'
+  | '/onboarding/data-sources'
+  | '/billing' {
   if (isVerifier(profile)) {
     return '/verifier';
   }

@@ -89,7 +89,7 @@ const MEMBER_PERMISSION_OPTIONS: {
 ];
 
 function formatWhen(iso: string | null): string {
-  if (!iso) return "—";
+  if (!iso) return "â€”";
 
   return new Date(iso).toLocaleString("en-IN", {
     day: "numeric",
@@ -297,7 +297,7 @@ export default function SettingsUsers() {
         title={isSme ? "Team & access" : "Firm team"}
         subtitle={
           isSme
-            ? `People who can upload, review, and approve emissions data for ${tenant?.name ?? "your organisation"}. Approvals use maker–checker when more than one person is on the team.`
+            ? `People who can upload, review, and approve emissions data for ${tenant?.name ?? "your organisation"}.`
             : `Consultants at ${tenant?.name ?? "your firm"}. Roles and client assignments come from the workspace.`
         }
         actions={
@@ -398,7 +398,7 @@ export default function SettingsUsers() {
 
                     {!isSme && (
                       <TableCell className="text-sm tabular-nums">
-                        {member.clientsAssigned === null ? "—" : member.clientsAssigned}
+                        {member.clientsAssigned === null ? "â€”" : member.clientsAssigned}
                       </TableCell>
                     )}
 
@@ -604,7 +604,7 @@ export default function SettingsUsers() {
               }
               onClick={() => invite.mutate()}
             >
-              {invite.isPending ? "Sending…" : "Send invite"}
+              {invite.isPending ? "Sendingâ€¦" : "Send invite"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -666,7 +666,7 @@ export default function SettingsUsers() {
                 });
               }}
             >
-              {savePermissions.isPending ? "Saving…" : "Save permissions"}
+              {savePermissions.isPending ? "Savingâ€¦" : "Save permissions"}
             </Button>
           </DialogFooter>
         </DialogContent>

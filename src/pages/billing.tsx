@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Redirect, useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Cloud } from "lucide-react";
+import { Check } from "lucide-react";
 import type { BillingPlanDto } from "@vayura/api-contracts/billing";
+import { BrandLogo } from "@/components/brand-logo";
 import type { BillingInterval } from "@vayura/api-contracts/common";
 import { needsBilling, resolvePostLoginPath } from "@vayura/api-contracts/profile";
 import { Button } from "@/components/ui/button";
@@ -213,16 +214,11 @@ export default function Billing() {
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b">
-        <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-4">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary">
-            <Cloud className="h-5 w-5 text-primary-foreground" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold">Vayura AI</p>
-            <p className="text-xs text-muted-foreground">
-              {onboardingComplete ? "Workspace subscription" : "Setup · Step 2 of 3 — billing"}
-            </p>
-          </div>
+        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-4">
+          <BrandLogo className="h-7" />
+          <p className="text-xs text-muted-foreground">
+            {onboardingComplete ? "Workspace subscription" : "Setup · Step 2 of 3 — billing"}
+          </p>
         </div>
       </header>
 

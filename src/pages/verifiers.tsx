@@ -27,11 +27,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  useIsConsultantAdmin,
-  useIsSmeWorkspace,
-  useCan,
-} from "@/hooks/use-auth";
+import { useIsConsultantAdmin, useIsSmeWorkspace, useCan } from "@/hooks/use-auth";
 import { useClients } from "@/hooks/use-data";
 import { useActiveClientStore } from "@/hooks/use-active-client";
 import { toast } from "@/hooks/use-toast";
@@ -56,8 +52,6 @@ export default function Verifiers() {
   const isAdmin = useIsConsultantAdmin();
   const canManageVerifiers = useCan("verifier.manage");
   const canMessageVerifier = useCan("verifier.message");
-
-
   const isSme = useIsSmeWorkspace();
   const queryClient = useQueryClient();
   const clients = useClients();
@@ -116,9 +110,11 @@ export default function Verifiers() {
       toast({
         title: data.emailSent ? "Invite emailed" : "Invite created",
         description: data.emailSent
-          ? "They will receive a link to set a password."
-          : "Email is not configured. Share the invite link below.",
+          ? "They will set a password from the email. After they accept, open Request verification to assign a client."
+          : "Email is not configured. Share the invite link below, then Request verification once they accept.",
       });
+      // Match team invite: close when emailed; keep open only to show the shareable link.
+      if (data.emailSent) setInviteOpen(false);
     },
     onError: (error) =>
       toast({
@@ -249,7 +245,7 @@ export default function Verifiers() {
                       </Badge>
                     </div>
                     <div className="text-xs text-muted-foreground mt-1 truncate">
-                      {verifier.contactName} · {verifier.contactEmail}
+                      {verifier.contactName} Â· {verifier.contactEmail}
                     </div>
                   </button>
                 ))
@@ -274,8 +270,8 @@ export default function Verifiers() {
                         <h2 className="font-medium">{selected.name}</h2>
                         <p className="text-sm text-muted-foreground">
                           {selected.status === "active"
-                            ? "They can sign in and reply to requests."
-                            : "Waiting for them to set a password from the invite email."}
+                            ? "They can sign in. Use Request verification to assign a client review â€” invite alone does not create a request."
+                            : "Waiting for them to set a password from the invite email. You can request verification after they accept."}
                         </p>
                       </div>
 
@@ -314,7 +310,9 @@ export default function Verifiers() {
 
                     {threads.length === 0 ? (
                       <p className="text-sm text-muted-foreground">
-                        No conversations with this verifier yet.
+                        {selected.status === "active"
+                          ? "No verification requests yet. Click Request verification to open a client review thread — it will appear in their portal and email."
+                          : "No verification requests yet. Once they accept the invite, click Request verification to assign work."}
                       </p>
                     ) : (
                       <div className="divide-y rounded-md border">
@@ -334,7 +332,7 @@ export default function Verifiers() {
                               </Badge>
                             </div>
                             <div className="text-xs text-muted-foreground mt-1 truncate">
-                              {thread.clientName} · {thread.lastMessage || "No message yet"}
+                              {thread.clientName} Â· {thread.lastMessage || "No message yet"}
                             </div>
                           </button>
                         ))}
@@ -352,7 +350,13 @@ export default function Verifiers() {
         </div>
       )}
 
-      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+      <Dialog
+        open={inviteOpen}
+        onOpenChange={(open) => {
+          setInviteOpen(open);
+          if (!open) setInviteLink(null);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Invite a verifier</DialogTitle>
@@ -419,7 +423,7 @@ export default function Verifiers() {
               }
               onClick={() => invite.mutate()}
             >
-              {invite.isPending ? "Sending…" : "Send invite"}
+              {invite.isPending ? "Sendingâ€¦" : "Send invite"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -484,7 +488,7 @@ export default function Verifiers() {
               }
               onClick={() => request.mutate()}
             >
-              {request.isPending ? "Sending…" : "Send request"}
+              {request.isPending ? "Sendingâ€¦" : "Send request"}
             </Button>
           </DialogFooter>
         </DialogContent>

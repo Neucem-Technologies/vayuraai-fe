@@ -197,7 +197,7 @@ export default function Dashboard() {
         <KpiCard
           label="Reports generated"
           value={String(data.reportsGenerated)}
-          suffix={data.processing > 0 ? `· ${data.processing} processing` : undefined}
+          suffix={data.processing > 0 ? `Â· ${data.processing} processing` : undefined}
           icon={Sparkles}
           accent="green"
         />
