@@ -4,7 +4,6 @@ import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard,
   Upload,
-  Cloud,
   FileText,
   Scale,
   ShieldCheck,
@@ -23,6 +22,7 @@ import {
 import { useAuthStore, useIsSmeWorkspace, useTenant } from "@/hooks/use-auth";
 import { useActiveClientStore } from "@/hooks/use-active-client";
 import { useClients } from "@/hooks/use-data";
+import { BrandLogo } from "@/components/brand-logo";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -117,17 +117,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
     <div className="h-dvh bg-background flex flex-col md:flex-row overflow-hidden">
       {/* Sidebar stays fixed to the viewport; only its own nav scrolls if needed */}
       <aside className="w-full md:w-64 md:h-full border-r bg-sidebar flex flex-col shrink-0 max-h-[45vh] md:max-h-none overflow-hidden">
-        {/* Logo */}
-        <div className="p-4 flex items-center gap-2 border-b h-16 shrink-0">
-          <div className="w-8 h-8 bg-primary rounded-md flex items-center justify-center">
-            <Cloud className="text-primary-foreground w-5 h-5" />
-          </div>
-          <div className="flex flex-col leading-tight">
-            <span className="font-semibold text-sm tracking-tight">Vayura AI</span>
-            <span className="text-[11px] text-sidebar-foreground/60 truncate">
-              {isSme ? activeClient?.shortName ?? user?.company : tenant?.name ?? user?.company ?? "—"}
-            </span>
-          </div>
+        {/* Logo — same lockup as CarbonPilot marketing site */}
+        <div className="p-4 flex flex-col justify-center gap-0.5 border-b h-16 shrink-0">
+          <BrandLogo className="h-7" />
+          <span className="text-[11px] text-sidebar-foreground/60 truncate pl-0.5">
+            {isSme ? activeClient?.shortName ?? user?.company : tenant?.name ?? user?.company ?? "—"}
+          </span>
         </div>
 
         {/* Consultant: client switcher | SME: org identity badge */}

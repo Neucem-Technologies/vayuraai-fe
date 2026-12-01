@@ -4,8 +4,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { toast } from "@/hooks/use-toast";
-import { Cloud, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/brand-logo";
 import {
   Form,
   FormControl,
@@ -87,11 +88,8 @@ export default function Login() {
 
   return (
     <AuthSplitLayout>
-      <div className="flex items-center gap-2 mb-8">
-        <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
-          <Cloud className="text-primary-foreground w-6 h-6" />
-        </div>
-        <span className="font-bold text-2xl tracking-tight">Vayura</span>
+      <div className="mb-8">
+        <BrandLogo className="h-9" />
       </div>
 
       <h2 className="text-3xl font-semibold tracking-tight text-foreground">Sign in to your account</h2>

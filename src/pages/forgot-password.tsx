@@ -2,9 +2,10 @@ import { z } from "zod";
 import { Link } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Cloud, ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/brand-logo";
 import {
   Form,
   FormControl,
@@ -54,9 +55,7 @@ export default function ForgotPassword() {
     <div className="min-h-screen flex flex-col justify-center items-center bg-background px-4 py-12 sm:px-6 lg:px-8">
       <div className="w-full max-w-md space-y-8">
         <div className="flex flex-col items-center">
-          <div className="w-12 h-12 bg-primary rounded-lg flex items-center justify-center mb-4">
-            <Cloud className="text-primary-foreground w-8 h-8" />
-          </div>
+          <BrandLogo className="h-9 mb-4" />
           <h2 className="text-3xl font-semibold tracking-tight text-foreground text-center">
             Reset your password
           </h2>
