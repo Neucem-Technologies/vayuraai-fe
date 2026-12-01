@@ -78,6 +78,8 @@ export default function Emissions() {
       void queryClient.invalidateQueries({
         queryKey: ["activity-evidence", orgId, selected?.id],
       });
+      void queryClient.invalidateQueries({ queryKey: ["audit-events", orgId] });
+      void queryClient.invalidateQueries({ queryKey: ["completeness", orgId] });
     },
     onError: (e: unknown) => {
       toast.error("Could not attach evidence", {

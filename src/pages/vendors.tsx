@@ -77,10 +77,16 @@ export default function Vendors() {
     [factorsQuery.data],
   );
 
+  const invalidateVendorViews = () => {
+    void queryClient.invalidateQueries({ queryKey: ["vendor-invites", orgId] });
+    void queryClient.invalidateQueries({ queryKey: ["audit-events", orgId] });
+    void queryClient.invalidateQueries({ queryKey: ["completeness", orgId] });
+  };
+
   const inviteMut = useMutation({
     mutationFn: () => inviteVendor(orgId!, { supplierName, email, contactName }),
     onSuccess: (res) => {
-      void queryClient.invalidateQueries({ queryKey: ["vendor-invites", orgId] });
+      invalidateVendorViews();
       setInviteOpen(false);
       setSupplierName("");
       setEmail("");
@@ -96,7 +102,7 @@ export default function Vendors() {
   const remindMut = useMutation({
     mutationFn: (inviteId: string) => remindVendorInvite(orgId!, inviteId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["vendor-invites", orgId] });
+      invalidateVendorViews();
       toast.success("Reminder sent");
     },
     onError: (e) =>
@@ -108,7 +114,7 @@ export default function Vendors() {
   const cancelMut = useMutation({
     mutationFn: (inviteId: string) => cancelVendorInvite(orgId!, inviteId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["vendor-invites", orgId] });
+      invalidateVendorViews();
       toast.success("Invite cancelled");
     },
     onError: (e) =>
@@ -121,9 +127,8 @@ export default function Vendors() {
     mutationFn: () =>
       acceptVendorSubmission(orgId!, acceptInvite!.submission!.id, { factorId }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["vendor-invites", orgId] });
+      invalidateVendorViews();
       void queryClient.invalidateQueries({ queryKey: ["emissions", orgId] });
-      void queryClient.invalidateQueries({ queryKey: ["audit-events", orgId] });
       setAcceptInvite(null);
       setFactorId("");
       toast.success("Accepted into emissions ledger");
@@ -137,8 +142,10 @@ export default function Vendors() {
   const rejectMut = useMutation({
     mutationFn: (submissionId: string) => rejectVendorSubmission(orgId!, submissionId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["vendor-invites", orgId] });
-      toast.success("Submission rejected");
+      invalidateVendorViews();
+      toast.success("Submission rejected", {
+        description: "Supplier can resubmit using the same invite link.",
+      });
     },
     onError: (e) =>
       toast.error("Could not reject", {
@@ -207,9 +214,11 @@ export default function Vendors() {
                     <TableCell className="text-sm text-muted-foreground">{inv.email}</TableCell>
                     <TableCell>{statusBadge(inv)}</TableCell>
                     <TableCell className="text-sm text-muted-foreground max-w-[220px] truncate">
-                      {inv.submission
-                        ? `${inv.submission.answers.quantity} ${inv.submission.answers.unit} · ${inv.submission.answers.description}`
-                        : "—"}
+                      {inv.submission?.status === "rejected"
+                        ? "Rejected — supplier can resubmit via the same link"
+                        : inv.submission
+                          ? `${inv.submission.answers.quantity} ${inv.submission.answers.unit} · ${inv.submission.answers.description}`
+                          : "—"}
                     </TableCell>
                     <TableCell className="text-right space-x-1">
                       {inv.status === "pending" && (

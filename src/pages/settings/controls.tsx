@@ -2,7 +2,7 @@
  * Org controls: close reporting periods, browse audit events, download assurance ZIP.
  * Backend: /organisations/:orgId/reporting-periods and /organisations/:orgId/audit/*
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Lock, Unlock } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
@@ -136,6 +136,12 @@ export default function SettingsControls() {
     [audits.data?.events, auditExtra],
   );
   const nextCursor = auditExtra.length > 0 ? auditCursor : audits.data?.nextCursor ?? null;
+
+  // Drop appended pages when the base audit query refetches (filters, org switch, invalidate).
+  useEffect(() => {
+    setAuditExtra([]);
+    setAuditCursor(null);
+  }, [orgId, audits.dataUpdatedAt]);
 
   const fyPresets = useMemo(() => listRecentFys(4), []);
 

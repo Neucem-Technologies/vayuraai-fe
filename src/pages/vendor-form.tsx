@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSearch } from "wouter";
 import { Cloud } from "lucide-react";
@@ -55,18 +55,35 @@ export default function VendorForm() {
   const [notes, setNotes] = useState("");
   const [done, setDone] = useState(false);
 
+  useEffect(() => {
+    const invite = inviteQuery.data;
+    if (!invite) return;
+    setSupplierLegalName((prev) => prev || invite.supplierName);
+    setContactName((prev) => prev || invite.contactName || "");
+  }, [inviteQuery.data]);
+
+  const quantityValue = Number(quantity);
+  const quantityValid = Number.isFinite(quantityValue) && quantityValue > 0;
+  const unitValid = unit.trim().length > 0;
+  const formValid =
+    supplierLegalName.trim().length > 0 &&
+    description.trim().length > 0 &&
+    quantityValid &&
+    unitValid &&
+    /^\d{4}-\d{2}-\d{2}$/.test(activityDate);
+
   const submitMut = useMutation({
     mutationFn: () =>
       submitPublicVendorQuestionnaire(token, {
-        supplierLegalName,
-        contactName,
-        description,
+        supplierLegalName: supplierLegalName.trim(),
+        contactName: contactName.trim(),
+        description: description.trim(),
         scope3Category,
-        quantity: Number(quantity),
-        unit,
+        quantity: quantityValue,
+        unit: unit.trim(),
         activityDate,
-        facility,
-        notes,
+        facility: facility.trim(),
+        notes: notes.trim(),
       }),
     onSuccess: () => setDone(true),
   });
@@ -218,7 +235,7 @@ export default function VendorForm() {
             )}
             <Button
               className="w-full"
-              disabled={submitMut.isPending || !supplierLegalName || !description || !quantity || !activityDate}
+              disabled={submitMut.isPending || !formValid}
               onClick={() => submitMut.mutate()}
             >
               {submitMut.isPending ? "Submitting…" : "Submit to buyer"}
