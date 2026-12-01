@@ -4,6 +4,7 @@ import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard,
   Upload,
+  Cloud,
   FileText,
   Scale,
   ShieldCheck,
