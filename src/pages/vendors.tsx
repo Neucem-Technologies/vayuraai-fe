@@ -329,7 +329,7 @@ export default function Vendors() {
                   <SelectContent>
                     {(scope3Factors.length ? scope3Factors : factorsQuery.data ?? []).map((f) => (
                       <SelectItem key={f.id} value={f.id}>
-                        {f.name} ({f.value} / {f.activityUnit})
+                        {f.name} ({f.value} / {f.unit})
                       </SelectItem>
                     ))}
                   </SelectContent>
