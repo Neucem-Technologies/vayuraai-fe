@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { useAuthStore, useIsConsultantAdmin, useIsSmeWorkspace } from "@/hooks/use-auth";
+import { useIsConsultantAdmin, useIsSmeWorkspace } from "@/hooks/use-auth";
 import { useClients } from "@/hooks/use-data";
 import { useActiveClientStore } from "@/hooks/use-active-client";
 import { toast } from "@/hooks/use-toast";
@@ -46,7 +46,6 @@ export default function Verifiers() {
   const search = useSearch();
   const initialThread = new URLSearchParams(search).get("thread");
   const isAdmin = useIsConsultantAdmin();
-  const tenant = useAuthStore((s) => s.tenant);
   const isSme = useIsSmeWorkspace();
   const queryClient = useQueryClient();
   const clients = useClients();
@@ -86,9 +85,11 @@ export default function Verifiers() {
       toast({
         title: data.emailSent ? "Invite emailed" : "Invite created",
         description: data.emailSent
-          ? "They will receive a link to set a password."
-          : "Email is not configured. Share the invite link below.",
+          ? "They will set a password from the email. After they accept, open Request verification to assign a client."
+          : "Email is not configured. Share the invite link below, then Request verification once they accept.",
       });
+      // Match team invite: close when emailed; keep open only to show the shareable link.
+      if (data.emailSent) setInviteOpen(false);
     },
     onError: (error) => toast({ title: "Could not invite", description: errorMessage(error), variant: "destructive" }),
   });
@@ -194,8 +195,8 @@ export default function Verifiers() {
                         <h2 className="font-medium">{selected.name}</h2>
                         <p className="text-sm text-muted-foreground">
                           {selected.status === "active"
-                            ? "They can sign in and reply to requests."
-                            : "Waiting for them to set a password from the invite email."}
+                            ? "They can sign in. Use Request verification to assign a client review — invite alone does not create a request."
+                            : "Waiting for them to set a password from the invite email. You can request verification after they accept."}
                         </p>
                       </div>
                       <div className="flex gap-2">
@@ -222,7 +223,11 @@ export default function Verifiers() {
                       </div>
                     </div>
                     {threads.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No conversations with this verifier yet.</p>
+                      <p className="text-sm text-muted-foreground">
+                        {selected.status === "active"
+                          ? "No verification requests yet. Click Request verification to open a client review thread — it will appear in their portal and email."
+                          : "No verification requests yet. Once they accept the invite, click Request verification to assign work."}
+                      </p>
                     ) : (
                       <div className="divide-y rounded-md border">
                         {threads.map((thread) => (
@@ -253,7 +258,13 @@ export default function Verifiers() {
         </div>
       )}
 
-      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+      <Dialog
+        open={inviteOpen}
+        onOpenChange={(open) => {
+          setInviteOpen(open);
+          if (!open) setInviteLink(null);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Invite a verifier</DialogTitle>

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { Cloud, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BrandLogo } from "@/components/brand-logo";
 
 interface OnboardingShellProps {
   step: 1 | 2 | 3;
@@ -19,11 +20,8 @@ export function OnboardingShell({ step, title, subtitle, children }: OnboardingS
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <header className="border-b bg-card">
-        <div className="max-w-5xl mx-auto px-6 py-4 flex items-center gap-2">
-          <div className="w-8 h-8 bg-primary rounded-md flex items-center justify-center">
-            <Cloud className="text-primary-foreground w-5 h-5" />
-          </div>
-          <span className="font-semibold text-lg tracking-tight">Vayura AI</span>
+        <div className="max-w-5xl mx-auto px-6 py-4 flex items-center">
+          <BrandLogo className="h-8" />
         </div>
       </header>
 

@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/hooks/use-auth";
+import { BrandLogo } from "@/components/brand-logo";
 
 export function VerifierLayout({ children }: { children: ReactNode }) {
   const [, setLocation] = useLocation();
@@ -11,10 +12,8 @@ export function VerifierLayout({ children }: { children: ReactNode }) {
   return (
     <div className="h-dvh bg-background flex flex-col overflow-hidden">
       <header className="h-16 border-b bg-card flex items-center justify-between px-4 lg:px-8 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-8 h-8 bg-primary rounded-md flex items-center justify-center shrink-0">
-            <ShieldCheck className="text-primary-foreground w-4 h-4" />
-          </div>
+        <div className="flex items-center gap-3 min-w-0">
+          <BrandLogo className="h-7 shrink-0" />
           <div className="min-w-0">
             <div className="font-semibold text-sm truncate">{user?.company ?? "Verifier"}</div>
             <div className="text-xs text-muted-foreground">Third-party verification</div>

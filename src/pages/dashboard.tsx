@@ -32,7 +32,7 @@ import { Button } from "@/components/ui/button";
 import { DataCompletenessCard } from "@/components/data-completeness-card";
 import { useDashboardStats } from "@/hooks/use-data";
 import { useActiveClient } from "@/hooks/use-active-client";
-import { useAuthStore, useIsSmeWorkspace } from "@/hooks/use-auth";
+import { useIsSmeWorkspace } from "@/hooks/use-auth";
 import { formatEmissions } from "@/lib/dashboard";
 import { cn } from "@/lib/utils";
 
@@ -98,8 +98,6 @@ function ChartPlaceholder({ title, description }: { title: string; description: 
 export default function Dashboard() {
   const { data, isLoading } = useDashboardStats();
   const activeClient = useActiveClient();
-  const tenant = useAuthStore((s) => s.tenant);
-  const user = useAuthStore((s) => s.user);
   const isSme = useIsSmeWorkspace();
 
   if (isLoading || !data) {
