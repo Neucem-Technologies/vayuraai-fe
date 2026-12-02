@@ -3,6 +3,7 @@ import { useMemo, useState, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  Camera,
   Upload as UploadIcon,
   FileText,
   FileSpreadsheet,
@@ -62,7 +63,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AddFacilityDialog } from "@/components/add-facility-dialog";
 import { SpreadsheetPreview } from "@/components/spreadsheet-preview";
 import { useUploads, useFacilities } from "@/hooks/use-data";
-import { useCan } from "@/hooks/use-auth";
+import { useAuthStore, useCan } from "@/hooks/use-auth";
+import { WhatsAppIntakeCard } from "@/components/whatsapp-intake-card";
 import { useActiveClientStore } from "@/hooks/use-active-client";
 import { fetchUploadContent, uploadDocuments } from "@/lib/uploads-api";
 import { isSpreadsheetFile } from "@/lib/is-spreadsheet";
@@ -78,6 +80,7 @@ import {
   findCompletedFilenameMatches,
 } from "@/lib/upload-dedup";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
 import type { UploadStatus } from "@/lib/mock-data";
 
@@ -113,6 +116,7 @@ export default function Uploads() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const orgId = useActiveClientStore((s) => s.activeClientId);
+  const tenantId = useAuthStore((s) => s.tenant?.id ?? null);
 
   const canUpload = useCan("upload.write");
   const canManageFacilities = useCan("facility.manage");
@@ -144,6 +148,8 @@ export default function Uploads() {
   const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const isMobile = useIsMobile();
 
   const closePreview = () => {
     setPreviewOpen(false);
@@ -329,6 +335,9 @@ export default function Uploads() {
     if (inputRef.current) {
       inputRef.current.value = "";
     }
+    if (cameraRef.current) {
+      cameraRef.current.value = "";
+    }
   };
 
   const blockingConflicts = findBlockingFilenameConflicts(
@@ -394,10 +403,18 @@ export default function Uploads() {
         subtitle="Assign each file to a site in your reporting boundary, then Vayura extracts activity data and emission factors."
         actions={
           canUpload ? (
-            <Button onClick={() => inputRef.current?.click()}>
-              <UploadIcon className="w-4 h-4 mr-2" />
-              Upload files
-            </Button>
+            <div className="flex items-center gap-2">
+              {isMobile && (
+                <Button variant="outline" onClick={() => cameraRef.current?.click()}>
+                  <Camera className="w-4 h-4 mr-2" />
+                  Photo of a bill
+                </Button>
+              )}
+              <Button onClick={() => inputRef.current?.click()}>
+                <UploadIcon className="w-4 h-4 mr-2" />
+                Upload files
+              </Button>
+            </div>
           ) : null
         }
       />
@@ -411,6 +428,22 @@ export default function Uploads() {
           accept=".pdf,.xlsx,.xls,.csv,.tsv,.txt,.jpg,.jpeg,.png,.webp"
           onChange={(e) => handleFiles(e.target.files)}
         />
+      )}
+      {canUpload && (
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={(e) => handleFiles(e.target.files)}
+        />
+      )}
+
+      {canUpload && orgId && (
+        <div className="mb-4">
+          <WhatsAppIntakeCard orgId={orgId} tenantId={tenantId} />
+        </div>
       )}
 
       <Card className="mb-4">
