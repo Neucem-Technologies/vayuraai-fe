@@ -3,6 +3,7 @@ import { useMemo, useState, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  Camera,
   Upload as UploadIcon,
   FileText,
   FileSpreadsheet,
@@ -78,6 +79,7 @@ import {
   findCompletedFilenameMatches,
 } from "@/lib/upload-dedup";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "sonner";
 import type { UploadStatus } from "@/lib/mock-data";
 
@@ -144,6 +146,8 @@ export default function Uploads() {
   const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const isMobile = useIsMobile();
 
   const closePreview = () => {
     setPreviewOpen(false);
@@ -329,6 +333,9 @@ export default function Uploads() {
     if (inputRef.current) {
       inputRef.current.value = "";
     }
+    if (cameraRef.current) {
+      cameraRef.current.value = "";
+    }
   };
 
   const blockingConflicts = findBlockingFilenameConflicts(
@@ -394,10 +401,18 @@ export default function Uploads() {
         subtitle="Assign each file to a site in your reporting boundary, then Vayura extracts activity data and emission factors."
         actions={
           canUpload ? (
-            <Button onClick={() => inputRef.current?.click()}>
-              <UploadIcon className="w-4 h-4 mr-2" />
-              Upload files
-            </Button>
+            <div className="flex items-center gap-2">
+              {isMobile && (
+                <Button variant="outline" onClick={() => cameraRef.current?.click()}>
+                  <Camera className="w-4 h-4 mr-2" />
+                  Photo of a bill
+                </Button>
+              )}
+              <Button onClick={() => inputRef.current?.click()}>
+                <UploadIcon className="w-4 h-4 mr-2" />
+                Upload files
+              </Button>
+            </div>
           ) : null
         }
       />
@@ -409,6 +424,16 @@ export default function Uploads() {
           multiple
           className="hidden"
           accept=".pdf,.xlsx,.xls,.csv,.tsv,.txt,.jpg,.jpeg,.png,.webp"
+          onChange={(e) => handleFiles(e.target.files)}
+        />
+      )}
+      {canUpload && (
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
           onChange={(e) => handleFiles(e.target.files)}
         />
       )}
