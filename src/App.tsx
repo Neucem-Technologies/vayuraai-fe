@@ -46,6 +46,7 @@ import Processing from "@/pages/processing";
 import Emissions from "@/pages/emissions";
 import Reports from "@/pages/reports";
 import Offsets from "@/pages/offsets";
+import Cbam from "@/pages/cbam";
 import FindConsultants from "@/pages/find-consultants";
 import Billing from "@/pages/billing";
 
@@ -381,6 +382,13 @@ function Router() {
         path="/reports"
         component={() => (
           <ProtectedRoute component={Reports} requireActiveClient />
+        )}
+      />
+
+      <Route
+        path="/cbam"
+        component={() => (
+          <ProtectedRoute component={Cbam} requireActiveClient />
         )}
       />
 

@@ -20,6 +20,7 @@ import {
   Leaf,
   UserSearch,
   ClipboardList,
+  Globe,
 } from "lucide-react";
 import {
   useAuthStore,
@@ -163,6 +164,16 @@ export function AppLayout({ children }: { children: ReactNode }) {
             icon: FileText,
             label: "Reports",
             href: "/reports",
+          },
+        ]
+      : []),
+
+    ...(canReadEmissions
+      ? [
+          {
+            icon: Globe,
+            label: "CBAM",
+            href: "/cbam",
           },
         ]
       : []),
