@@ -63,7 +63,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AddFacilityDialog } from "@/components/add-facility-dialog";
 import { SpreadsheetPreview } from "@/components/spreadsheet-preview";
 import { useUploads, useFacilities } from "@/hooks/use-data";
-import { useCan } from "@/hooks/use-auth";
+import { useAuthStore, useCan } from "@/hooks/use-auth";
+import { WhatsAppIntakeCard } from "@/components/whatsapp-intake-card";
 import { useActiveClientStore } from "@/hooks/use-active-client";
 import { fetchUploadContent, uploadDocuments } from "@/lib/uploads-api";
 import { isSpreadsheetFile } from "@/lib/is-spreadsheet";
@@ -115,6 +116,7 @@ export default function Uploads() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const orgId = useActiveClientStore((s) => s.activeClientId);
+  const tenantId = useAuthStore((s) => s.tenant?.id ?? null);
 
   const canUpload = useCan("upload.write");
   const canManageFacilities = useCan("facility.manage");
@@ -436,6 +438,12 @@ export default function Uploads() {
           className="hidden"
           onChange={(e) => handleFiles(e.target.files)}
         />
+      )}
+
+      {canUpload && orgId && (
+        <div className="mb-4">
+          <WhatsAppIntakeCard orgId={orgId} tenantId={tenantId} />
+        </div>
       )}
 
       <Card className="mb-4">
