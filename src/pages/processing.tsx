@@ -829,7 +829,7 @@ export default function Processing() {
                   approveMutation.isPending ||
                   saveReviewMutation.isPending ||
                   rejectMutation.isPending ||
-                  items.some((i) => !i.factorId)
+                  items.some((i) => i.quantity > 0 && !i.factorId)
                 }
                 onClick={() => approveMutation.mutate()}
               >
