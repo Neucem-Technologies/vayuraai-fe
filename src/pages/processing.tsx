@@ -73,7 +73,17 @@ import {
 import { AddFacilityDialog } from "@/components/add-facility-dialog";
 import { SpreadsheetPreview } from "@/components/spreadsheet-preview";
 import { isSpreadsheetFile } from "@/lib/is-spreadsheet";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { toast } from "sonner";
+
+const LINE_FLAG_LABEL: Record<string, string> = {
+  alreadyPosted: "Already posted",
+  changedSincePosted: "Changed since posted",
+  possibleDuplicate: "Possible duplicate",
+  previouslyRejected: "Previously rejected",
+  blocked: "Closed period",
+  skipped: "Skipped",
+};
 
 const ADD_FACILITY_VALUE = "__add_facility__";
 
@@ -432,6 +442,13 @@ export default function Processing() {
         </Button>
       </Link>
 
+      {(detail?.overlapNotices ?? []).map((notice) => (
+        <Alert key={notice} className="mb-6">
+          <AlertTitle>Overlap with approved data</AlertTitle>
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
+      ))}
+
       {isFailed && (
         <Card className="mb-6 border-destructive/30 bg-destructive/5">
           <CardContent className="p-4 flex items-start gap-3">
@@ -599,12 +616,15 @@ export default function Processing() {
                 ) : (
                   pageItems.map((item) => {
                     const co2 = lineKgCo2e(item, factorsById);
+                    const flag = detail?.lineFlags?.find((row) => row.sourceLineId === item.id)?.flag;
+                    const flagLabel = flag ? LINE_FLAG_LABEL[flag] : undefined;
 
                     return (
                       <TableRow key={item.id}>
                         <TableCell>
                           <div className="text-sm font-medium text-foreground">{item.description}</div>
                           <div className="text-xs text-muted-foreground">{item.category}</div>
+                          {flagLabel ? <div className="text-xs text-amber-700 mt-1">{flagLabel}</div> : null}
                         </TableCell>
                         <TableCell className="text-sm">{item.vendor}</TableCell>
                         <TableCell>
@@ -809,7 +829,7 @@ export default function Processing() {
                   approveMutation.isPending ||
                   saveReviewMutation.isPending ||
                   rejectMutation.isPending ||
-                  items.some((i) => !i.factorId)
+                  items.some((i) => i.quantity > 0 && !i.factorId)
                 }
                 onClick={() => approveMutation.mutate()}
               >
