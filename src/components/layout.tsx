@@ -317,7 +317,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <div className="p-3 border-b shrink-0">
             <div className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md border bg-card text-left">
               <div className="w-8 h-8 rounded-md flex items-center justify-center text-xs font-semibold shrink-0 bg-primary/10 text-primary">
-                {activeClient?.initials ?? "â€”"}
+                {activeClient?.initials ?? "—"}
               </div>
 
               <div className="flex flex-col flex-1 min-w-0">
@@ -333,7 +333,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 variant="outline"
                 className="text-[10px] shrink-0 border-primary/20 text-primary bg-primary/10"
               >
-                {activeClient?.country ?? "â€”"}
+                {activeClient?.country ?? "—"}
               </Badge>
             </div>
           </div>
@@ -353,7 +353,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                         : "bg-muted text-muted-foreground"
                     }`}
                   >
-                    {activeClient?.initials ?? "â€”"}
+                    {activeClient?.initials ?? "—"}
                   </div>
 
                   <div className="flex flex-col flex-1 min-w-0">
@@ -630,7 +630,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
                   <DropdownMenuContent align="start">
                     <DropdownMenuLabel>
-                      Reporting year (Aprâ€“Mar)
+                      Reporting year (Apr–Mar)
                     </DropdownMenuLabel>
 
                     <DropdownMenuSeparator />
@@ -657,7 +657,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                         <DropdownMenuItem
                           onClick={() => setLocation("/settings/controls")}
                         >
-                          Period close &amp; auditâ€¦
+                          Period close &amp; audit…
                         </DropdownMenuItem>
                       </>
                     )}

@@ -270,7 +270,7 @@ export default function Verifiers() {
                         <h2 className="font-medium">{selected.name}</h2>
                         <p className="text-sm text-muted-foreground">
                           {selected.status === "active"
-                            ? "They can sign in. Use Request verification to assign a client review â€” invite alone does not create a request."
+                            ? "They can sign in. Use Request verification to assign a client review — invite alone does not create a request."
                             : "Waiting for them to set a password from the invite email. You can request verification after they accept."}
                         </p>
                       </div>
@@ -423,7 +423,7 @@ export default function Verifiers() {
               }
               onClick={() => invite.mutate()}
             >
-              {invite.isPending ? "Sendingâ€¦" : "Send invite"}
+              {invite.isPending ? "Sending…" : "Send invite"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -488,7 +488,7 @@ export default function Verifiers() {
               }
               onClick={() => request.mutate()}
             >
-              {request.isPending ? "Sendingâ€¦" : "Send request"}
+              {request.isPending ? "Sending…" : "Send request"}
             </Button>
           </DialogFooter>
         </DialogContent>

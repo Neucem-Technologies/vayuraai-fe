@@ -21,11 +21,11 @@ export function AuthSplitLayout({ children }: AuthSplitLayoutProps) {
           <div className="max-w-md text-center space-y-8">
             <div>
               <h3 className="text-2xl font-semibold mb-4 text-foreground">
-                Carbon intelligence for sustainability advisors
+                Carbon intelligence for exporters and advisors
               </h3>
               <p className="text-muted-foreground">
-                Manage Scope 1, 2, and 3 inventories across every client engagement. Standardised emission factors,
-                audit-ready BRSR and GRI reports, and a single workspace for your entire consulting team.
+                Turn bills and plant data into Scope 1–3 inventories, BRSR / GRI reports, and CBAM product packs
+                your EU buyers can use — one workspace for manufacturers and the consultants who support them.
               </p>
             </div>
             <div className="grid grid-cols-2 gap-3 text-left">
@@ -33,14 +33,14 @@ export function AuthSplitLayout({ children }: AuthSplitLayoutProps) {
                 <Briefcase className="w-5 h-5 text-primary mb-2" />
                 <div className="text-sm font-medium">Consultants</div>
                 <div className="text-xs text-muted-foreground mt-1">
-                  Full portfolio view across all clients, team management, factor library
+                  Multi-client portfolio, team access, and shared evidence for every engagement
                 </div>
               </div>
               <div className="bg-background/60 rounded-lg p-4 border">
                 <Building2 className="w-5 h-5 text-primary mb-2" />
-                <div className="text-sm font-medium">Client SMEs</div>
+                <div className="text-sm font-medium">Businesses</div>
                 <div className="text-xs text-muted-foreground mt-1">
-                  Single-org view to upload documents, review emissions and track reports
+                  Upload bills, review emissions, and prepare GHG, BRSR, GRI, and CBAM packs
                 </div>
               </div>
             </div>

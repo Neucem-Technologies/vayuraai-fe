@@ -36,6 +36,7 @@ import ResetPassword from "@/pages/reset-password";
 import AcceptClientInvite from "@/pages/accept-client-invite";
 import AcceptTeamInvite from "@/pages/accept-team-invite";
 import AcceptVerifierInvite from "@/pages/accept-verifier-invite";
+import PublicCbamSupplier from "@/pages/public-cbam-supplier";
 
 import OnboardingOrganization from "@/pages/onboarding/organization";
 import OnboardingIndustry from "@/pages/onboarding/industry";
@@ -299,10 +300,11 @@ function Router() {
       <Route path="/forgot-password" component={ForgotPassword} />
       <Route path="/reset-password" component={ResetPassword} />
 
-      {/* Invitation routes */}
+      {/* Invitation & supplier portal routes */}
       <Route path="/accept-client-invite" component={AcceptClientInvite} />
       <Route path="/accept-team-invite" component={AcceptTeamInvite} />
       <Route path="/accept-verifier-invite" component={AcceptVerifierInvite} />
+      <Route path="/cbam-supplier/:token" component={PublicCbamSupplier} />
 
       <Route path="/billing" component={Billing} />
 

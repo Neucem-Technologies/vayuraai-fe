@@ -89,7 +89,7 @@ const MEMBER_PERMISSION_OPTIONS: {
 ];
 
 function formatWhen(iso: string | null): string {
-  if (!iso) return "â€”";
+  if (!iso) return "—";
 
   return new Date(iso).toLocaleString("en-IN", {
     day: "numeric",
@@ -398,7 +398,7 @@ export default function SettingsUsers() {
 
                     {!isSme && (
                       <TableCell className="text-sm tabular-nums">
-                        {member.clientsAssigned === null ? "â€”" : member.clientsAssigned}
+                        {member.clientsAssigned === null ? "—" : member.clientsAssigned}
                       </TableCell>
                     )}
 
@@ -604,7 +604,7 @@ export default function SettingsUsers() {
               }
               onClick={() => invite.mutate()}
             >
-              {invite.isPending ? "Sendingâ€¦" : "Send invite"}
+              {invite.isPending ? "Sending…" : "Send invite"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -666,7 +666,7 @@ export default function SettingsUsers() {
                 });
               }}
             >
-              {savePermissions.isPending ? "Savingâ€¦" : "Save permissions"}
+              {savePermissions.isPending ? "Saving…" : "Save permissions"}
             </Button>
           </DialogFooter>
         </DialogContent>

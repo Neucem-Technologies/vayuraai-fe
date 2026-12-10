@@ -63,6 +63,18 @@ const AUDIT_ACTION_OPTIONS: { value: string; label: string }[] = [
   { value: "verifier_invited", label: "Verifier invited" },
   { value: "verification_opened", label: "Verification opened" },
   { value: "verification_closed", label: "Verification closed" },
+  { value: "cbam_product_saved", label: "CBAM product saved" },
+  { value: "cbam_product_deleted", label: "CBAM product deleted" },
+  { value: "cbam_period_saved", label: "CBAM volume & verification saved" },
+  { value: "cbam_input_saved", label: "CBAM input saved" },
+  { value: "cbam_input_deleted", label: "CBAM input deleted" },
+  { value: "cbam_evidence_attached", label: "CBAM evidence attached" },
+  { value: "cbam_evidence_deleted", label: "CBAM evidence deleted" },
+  { value: "cbam_supplier_request_sent", label: "CBAM supplier request sent" },
+  { value: "cbam_supplier_submission_received", label: "CBAM supplier submission received" },
+  { value: "cbam_pack_downloaded", label: "CBAM buyer pack downloaded" },
+  { value: "whatsapp_linked", label: "WhatsApp linked" },
+  { value: "whatsapp_unlinked", label: "WhatsApp unlinked" },
 ];
 
 function formatWhen(iso: string): string {
@@ -162,7 +174,7 @@ export default function SettingsControls() {
       void queryClient.invalidateQueries({
         queryKey: ["audit-events", orgId],
       });
-      toast.success("Period closed â€” approvals in this window are blocked");
+      toast.success("Period closed — approvals in this window are blocked");
     },
     onError: (e) =>
       toast.error("Could not close period", {
@@ -314,7 +326,7 @@ export default function SettingsControls() {
                           colSpan={3}
                           className="text-sm text-muted-foreground"
                         >
-                          No periods yet â€” save an Indian FY window above.
+                          No periods yet — save an Indian FY window above.
                         </TableCell>
                       </TableRow>
                     )}
