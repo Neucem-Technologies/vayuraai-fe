@@ -184,6 +184,8 @@ export default function SettingsConnectors() {
   });
 
   const liveRuns = (runs.data ?? []).filter((run) => run.connection?.provider === "tally_live");
+  const startedRun = pullUploadId ? liveRuns.find((run) => run.documentUploadId === pullUploadId) : undefined;
+  const pullStillWorking = pull.isPending || Boolean(pullUploadId && (!startedRun || runInProgress(startedRun.status)));
   const forbidden = isIntegrationForbidden(connections.error) || isIntegrationForbidden(runs.error);
 
   if (!canManage || forbidden) {
@@ -329,12 +331,24 @@ export default function SettingsConnectors() {
                   <AlertDescription>Turn the connection back on and save before pulling.</AlertDescription>
                 </Alert>
               ) : null}
-              {pullNotice ? (
+              {pullStillWorking ? (
                 <Alert>
-                  <AlertTitle>{pullUploadId ? "Pull queued" : "Nothing imported"}</AlertTitle>
+                  <AlertTitle className="flex items-center gap-2">
+                    <Spinner />
+                    Pulling from Tally
+                  </AlertTitle>
+                  <AlertDescription>
+                    {pull.isPending
+                      ? "Reading vouchers from Tally. This can take a minute."
+                      : "The pull is in the queue. Recent pulls updates when it is ready for review."}
+                  </AlertDescription>
+                </Alert>
+              ) : pullNotice ? (
+                <Alert>
+                  <AlertTitle>{pullUploadId ? "Pull ready" : "Nothing imported"}</AlertTitle>
                   <AlertDescription className="space-y-2">
                     <p>{pullNotice}</p>
-                    {pullUploadId ? (
+                    {pullUploadId && (startedRun?.status === "needs_review" || startedRun?.status === "completed") ? (
                       <Link href={`/uploads/processing/${pullUploadId}`} className="underline underline-offset-2">
                         Open this upload
                       </Link>
@@ -355,9 +369,11 @@ export default function SettingsConnectors() {
               {windowError ? <p className="text-sm text-destructive">{windowError}</p> : null}
               <Button
                 type="button"
+                className="gap-2"
                 onClick={() => pull.mutate({ from, to })}
                 disabled={pullBlocked || pull.isPending || Boolean(windowError)}
               >
+                {pull.isPending ? <Spinner /> : null}
                 {pull.isPending ? "Pulling…" : "Pull now"}
               </Button>
             </CardContent>
@@ -428,7 +444,7 @@ export default function SettingsConnectors() {
               )}
               {runs.isLoading ? (
                 <Skeleton className="h-24 w-full" />
-              ) : liveRuns.length === 0 ? (
+              ) : liveRuns.length === 0 && !pull.isPending ? (
                 <p className="text-sm text-muted-foreground">No Tally pulls yet.</p>
               ) : (
                 <Table>
@@ -442,6 +458,22 @@ export default function SettingsConnectors() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
+                    {pull.isPending ? (
+                      <TableRow>
+                        <TableCell>Now</TableCell>
+                        <TableCell>
+                          {formatInputDay(pull.variables?.from)} – {formatInputDay(pull.variables?.to)}
+                        </TableCell>
+                        <TableCell>
+                          <span className="inline-flex items-center gap-2">
+                            <Spinner />
+                            Pulling
+                          </span>
+                        </TableCell>
+                        <TableCell>—</TableCell>
+                        <TableCell>—</TableCell>
+                      </TableRow>
+                    ) : null}
                     {liveRuns.map((run) => (
                       <TableRow key={run.id}>
                         <TableCell>{formatWhen(run.createdAt)}</TableCell>
@@ -485,9 +517,25 @@ function runFailureReason(run: IntegrationRun): string {
   return reason.length > 180 ? `${reason.slice(0, 177)}…` : reason;
 }
 
+function formatInputDay(isoDate: string | undefined): string {
+  if (!isoDate) return "—";
+  const [year, month, day] = isoDate.split("-").map(Number);
+  if (!year || !month || !day) return isoDate;
+  return new Date(year, month - 1, day).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 function RunStatusCell({ run }: { run: IntegrationRun }) {
   if (runInProgress(run.status)) {
-    return <Spinner />;
+    return (
+      <span className="inline-flex items-center gap-2">
+        <Spinner />
+        Pulling
+      </span>
+    );
   }
   if (run.status === "failed") {
     return (
@@ -525,7 +573,8 @@ function RunAction({
   if (!from || !to) return "—";
   const retrying = pending && pendingWindow?.from === from && pendingWindow?.to === to;
   return (
-    <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => onRetry({ from, to })}>
+    <Button type="button" variant="outline" size="sm" className="gap-2" disabled={pending} onClick={() => onRetry({ from, to })}>
+      {retrying ? <Spinner /> : null}
       {retrying ? "Pulling…" : "Retry"}
     </Button>
   );
