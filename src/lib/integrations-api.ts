@@ -26,8 +26,8 @@ export type IntegrationRun = {
   completedAt: string | null;
   documentUploadId: string | null;
   connection: { provider: IntegrationProvider; name: string };
-  documentUpload: { id: string; originalFilename: string; status: string } | null;
-  summary?: { overlapNotices?: string[] } | null;
+  documentUpload: { id: string; originalFilename: string; status: string; failureReason?: string | null } | null;
+  summary?: { overlapNotices?: string[]; failureReason?: string } | null;
 };
 
 export type TallyLiveSettingsInput = {

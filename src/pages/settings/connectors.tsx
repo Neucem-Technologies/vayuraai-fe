@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Spinner } from "@/components/ui/spinner";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import {
 } from "@/components/ui/table";
 import { useActiveClient } from "@/hooks/use-active-client";
 import { useAuthStore } from "@/hooks/use-auth";
+import { useIngestionLiveStore } from "@/hooks/use-ingestion-live";
 import { integrationErrorMessage, isIntegrationForbidden } from "@/lib/integration-errors";
 import {
   getImportCoverage,
@@ -33,6 +35,7 @@ import {
   saveTallyLiveConnection,
   testTallyConnection,
   type IntegrationConnection,
+  type IntegrationRun,
 } from "@/lib/integrations-api";
 import { invalidateOrgWorkspace } from "@/lib/query-invalidation";
 import { readStoredReportingFy } from "@/lib/reporting-fy";
@@ -59,6 +62,7 @@ export default function SettingsConnectors() {
   const orgId = activeClient?.id ?? null;
   const canManage = useAuthStore((s) => s.access?.permissions.canManageTenant ?? false);
   const queryClient = useQueryClient();
+  const wsConnected = useIngestionLiveStore((s) => s.wsConnected);
   const fy = readStoredReportingFy();
   const [host, setHost] = useState("");
   const [port, setPort] = useState("9000");
@@ -81,6 +85,13 @@ export default function SettingsConnectors() {
     queryKey: ["integrations", orgId, "runs"],
     queryFn: () => listIntegrationRuns(orgId!),
     enabled: !!orgId && canManage,
+    refetchInterval: (query) => {
+      if (wsConnected) return false;
+      const loading = (query.state.data ?? []).some(
+        (run) => run.connection?.provider === "tally_live" && runInProgress(run.status),
+      );
+      return loading ? 3000 : false;
+    },
   });
   const coverage = useQuery({
     queryKey: ["integrations", orgId, "coverage", from, to],
@@ -153,7 +164,7 @@ export default function SettingsConnectors() {
   });
 
   const pull = useMutation({
-    mutationFn: () => pullTallyLive(orgId!, { from, to }),
+    mutationFn: (window: { from: string; to: string }) => pullTallyLive(orgId!, window),
     onSuccess: (result) => {
       setFormError(null);
       setPullNotice(result.message);
@@ -344,7 +355,7 @@ export default function SettingsConnectors() {
               {windowError ? <p className="text-sm text-destructive">{windowError}</p> : null}
               <Button
                 type="button"
-                onClick={() => pull.mutate()}
+                onClick={() => pull.mutate({ from, to })}
                 disabled={pullBlocked || pull.isPending || Boolean(windowError)}
               >
                 {pull.isPending ? "Pulling…" : "Pull now"}
@@ -437,16 +448,17 @@ export default function SettingsConnectors() {
                         <TableCell>
                           {formatDay(run.windowStart)} – {formatDay(run.windowEnd)}
                         </TableCell>
-                        <TableCell className="capitalize">{run.status.replace(/_/g, " ")}</TableCell>
+                        <TableCell>
+                          <RunStatusCell run={run} />
+                        </TableCell>
                         <TableCell>{run.parsedCount}</TableCell>
                         <TableCell>
-                          {run.documentUploadId ? (
-                            <Link href={`/uploads/processing/${run.documentUploadId}`} className="underline underline-offset-2">
-                              Open
-                            </Link>
-                          ) : (
-                            "—"
-                          )}
+                          <RunAction
+                            run={run}
+                            pending={pull.isPending}
+                            pendingWindow={pull.variables}
+                            onRetry={(window) => pull.mutate(window)}
+                          />
                         </TableCell>
                       </TableRow>
                     ))}
@@ -458,6 +470,64 @@ export default function SettingsConnectors() {
         </>
       )}
     </div>
+  );
+}
+
+function runInProgress(status: string): boolean {
+  return status === "queued" || status === "running";
+}
+
+function runFailureReason(run: IntegrationRun): string {
+  const summaryReason = run.summary?.failureReason;
+  const uploadReason = run.documentUpload?.failureReason;
+  const reason =
+    (typeof summaryReason === "string" && summaryReason.trim()) || uploadReason?.trim() || "The pull did not finish.";
+  return reason.length > 180 ? `${reason.slice(0, 177)}…` : reason;
+}
+
+function RunStatusCell({ run }: { run: IntegrationRun }) {
+  if (runInProgress(run.status)) {
+    return <Spinner />;
+  }
+  if (run.status === "failed") {
+    return (
+      <div className="space-y-1">
+        <p>Failed</p>
+        <p className="text-sm text-muted-foreground">{runFailureReason(run)}</p>
+      </div>
+    );
+  }
+  return <span className="capitalize">{run.status.replace(/_/g, " ")}</span>;
+}
+
+function RunAction({
+  run,
+  pending,
+  pendingWindow,
+  onRetry,
+}: {
+  run: IntegrationRun;
+  pending: boolean;
+  pendingWindow: { from: string; to: string } | undefined | null;
+  onRetry: (window: { from: string; to: string }) => void;
+}) {
+  if (run.status === "needs_review" || run.status === "completed") {
+    if (!run.documentUploadId) return "—";
+    return (
+      <Link href={`/uploads/processing/${run.documentUploadId}`} className="underline underline-offset-2">
+        Open
+      </Link>
+    );
+  }
+  if (run.status !== "failed") return "—";
+  const from = run.windowStart?.slice(0, 10) ?? "";
+  const to = run.windowEnd?.slice(0, 10) ?? "";
+  if (!from || !to) return "—";
+  const retrying = pending && pendingWindow?.from === from && pendingWindow?.to === to;
+  return (
+    <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => onRetry({ from, to })}>
+      {retrying ? "Pulling…" : "Retry"}
+    </Button>
   );
 }
 
