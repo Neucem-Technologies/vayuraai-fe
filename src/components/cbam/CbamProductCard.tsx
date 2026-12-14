@@ -41,6 +41,7 @@ import {
   deleteCbamEvidence,
   deleteCbamInput,
   deleteCbamProduct,
+  duplicateCbamProduct,
   linkUploadAsCbamEvidence,
   updateCbamInput,
   uploadCbamEvidence,
@@ -501,6 +502,27 @@ export function CbamProductCard({
       toast({ title: "Could not remove product", description: errorMessage(err), variant: "destructive" }),
   });
 
+  const duplicateProductMut = useMutation({
+    mutationFn: () =>
+      duplicateCbamProduct(orgId, product.id, {
+        reportingYear: year,
+        copyInputs: true,
+      }),
+    onSuccess: (created) => {
+      toast({
+        title: "Product duplicated",
+        description: `Created “${created.name}” with ${year} inputs copied. Set export volume on the new card.`,
+      });
+      void invalidate();
+    },
+    onError: (err) =>
+      toast({
+        title: "Could not duplicate",
+        description: errorMessage(err),
+        variant: "destructive",
+      }),
+  });
+
   const savePeriodMut = useMutation({
     mutationFn: () =>
       upsertCbamProductPeriod(orgId, product.id, {
@@ -634,23 +656,34 @@ export function CbamProductCard({
           </p>
         </div>
         {canWrite && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              if (
-                window.confirm(
-                  `Remove “${product.name}” and its ${year} CBAM inputs, evidence links, and supplier requests?`,
-                )
-              ) {
-                removeProductMut.mutate();
-              }
-            }}
-            disabled={removeProductMut.isPending}
-            aria-label={`Remove ${product.name}`}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => duplicateProductMut.mutate()}
+              disabled={duplicateProductMut.isPending}
+            >
+              <Copy className="mr-1 h-4 w-4" />
+              {duplicateProductMut.isPending ? "Copying…" : "Duplicate"}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                if (
+                  window.confirm(
+                    `Remove “${product.name}” and its ${year} CBAM inputs, evidence links, and supplier requests?`,
+                  )
+                ) {
+                  removeProductMut.mutate();
+                }
+              }}
+              disabled={removeProductMut.isPending}
+              aria-label={`Remove ${product.name}`}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
         )}
       </CardHeader>
 

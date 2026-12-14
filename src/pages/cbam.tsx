@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download, FileText } from "lucide-react";
 import { AddCbamProductCard } from "@/components/cbam/AddCbamProductCard";
 import { CbamProductCard } from "@/components/cbam/CbamProductCard";
+import { ImportCbamProductsCard } from "@/components/cbam/ImportCbamProductsCard";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -282,6 +283,8 @@ export default function Cbam() {
               </AlertDescription>
             </Alert>
           )}
+
+          <ImportCbamProductsCard orgId={orgId} year={year} canWrite={canWrite} />
 
           {products.length === 0 && !canWrite ? (
             <Card>

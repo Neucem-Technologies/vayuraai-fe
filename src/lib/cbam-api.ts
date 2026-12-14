@@ -316,6 +316,42 @@ export async function createCbamProduct(orgId: string, body: CreateCbamProductBo
   return data.product;
 }
 
+export type ImportCbamProductRowBody = CreateCbamProductBody & {
+  facilityName?: string | null;
+  quantityTonnes?: number;
+};
+
+export type ImportCbamProductsResult = {
+  imported: number;
+  failed: Array<{ rowNumber: number; name: string; error: string }>;
+  products: CbamProductDto[];
+};
+
+export async function importCbamProducts(
+  orgId: string,
+  body: { reportingYear: number; rows: ImportCbamProductRowBody[] },
+): Promise<ImportCbamProductsResult> {
+  return apiFetch<ImportCbamProductsResult>(`${productsBase(orgId)}/import`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function duplicateCbamProduct(
+  orgId: string,
+  productId: string,
+  body: { reportingYear: number; copyInputs?: boolean; newName?: string },
+): Promise<CbamProductDto> {
+  const data = await apiFetch<{ product: CbamProductDto }>(
+    `${productsBase(orgId)}/${productId}/duplicate`,
+    {
+      method: "POST",
+      body: JSON.stringify(body),
+    },
+  );
+  return data.product;
+}
+
 export async function updateCbamProduct(
   orgId: string,
   productId: string,
