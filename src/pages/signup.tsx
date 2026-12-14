@@ -19,7 +19,6 @@ import { useAuthStore } from "@/hooks/use-auth";
 import * as authApi from "@/lib/auth-api";
 import { cn } from "@/lib/utils";
 import { resolvePostLoginPath } from "@vayura/api-contracts/profile";
-import type { UserType } from "@vayura/api-contracts/common";
 import { getAuthErrorPresentation } from "@/lib/auth-errors";
 import { AuthSplitLayout, type SignupAudience } from "@/components/auth-split-layout";
 
