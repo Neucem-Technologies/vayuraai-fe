@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, FileText } from "lucide-react";
 import { AddCbamProductCard } from "@/components/cbam/AddCbamProductCard";
+import { CbamEasyStartGuide } from "@/components/cbam/CbamEasyStartGuide";
 import { CbamProductCard } from "@/components/cbam/CbamProductCard";
 import { ImportCbamProductsCard } from "@/components/cbam/ImportCbamProductsCard";
 import { PageHeader } from "@/components/page-header";
@@ -114,7 +115,7 @@ export default function Cbam() {
     <div className="space-y-6">
       <PageHeader
         title="CBAM"
-        subtitle="Product-level embedded emissions per tonne for EU exports of iron & steel and aluminium (Regulation (EU) 2023/956 & IR (EU) 2026/1740). Supplier data for your EU importer."
+        subtitle="Tell your EU buyer the CO₂ in each tonne you export. Start with your product list and volumes — use EU defaults first if you have no plant data yet, then improve with suppliers."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
@@ -190,6 +191,8 @@ export default function Cbam() {
               </AlertDescription>
             </Alert>
           )}
+
+          <CbamEasyStartGuide year={year} products={products} canWrite={canWrite} />
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
