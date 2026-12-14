@@ -73,7 +73,7 @@ function WhatsAppQr({ url }: { url: string }) {
 }
 
 /**
- * Compact WhatsApp bill intake: one status line on Uploads; link/QR live in a dialog.
+ * Secondary upload path: always show where to send bills; link/QR stay in a dialog.
  */
 export function WhatsAppIntakeCard({ orgId, tenantId }: { orgId: string; tenantId: string | null }) {
   const queryClient = useQueryClient();
@@ -106,17 +106,23 @@ export function WhatsAppIntakeCard({ orgId, tenantId }: { orgId: string; tenantI
 
   const linkMessage = code ? `LINK ${code.code}` : null;
   const displayPhone = query.data?.displayPhone ?? null;
-  const chatUrl =
+  const prettyPhone = displayPhone ? formatWhatsAppDisplayPhone(displayPhone) : null;
+  const openChatUrl = displayPhone ? whatsAppChatUrl(displayPhone) : null;
+  const setupChatUrl =
     displayPhone && linkMessage
       ? whatsAppChatUrl(displayPhone, linkMessage)
-      : displayPhone
-        ? whatsAppChatUrl(displayPhone)
-        : null;
+      : openChatUrl;
 
-  const copy = async () => {
+  const copyLinkMessage = async () => {
     if (!linkMessage) return;
     await navigator.clipboard.writeText(linkMessage);
     toast({ title: "Copied", description: "Send it from the phone that will send bills." });
+  };
+
+  const copyPhone = async () => {
+    if (!prettyPhone) return;
+    await navigator.clipboard.writeText(prettyPhone);
+    toast({ title: "Copied", description: "Vayura WhatsApp number copied." });
   };
 
   const configured = query.data?.configured ?? true;
@@ -130,44 +136,57 @@ export function WhatsAppIntakeCard({ orgId, tenantId }: { orgId: string; tenantI
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-        <MessageCircle className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-        {primaryLink ? (
-          <>
-            <span>
-              WhatsApp linked · ending {primaryLink.phoneLast4}
-              {displayPhone ? (
-                <>
+      <div className="mb-6 flex flex-col gap-3 rounded-lg border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+            <MessageCircle className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+            Or send bills on WhatsApp
+          </div>
+          {prettyPhone ? (
+            <p className="text-sm text-muted-foreground">
+              Send to{" "}
+              <span className="font-semibold tabular-nums text-foreground">{prettyPhone}</span>
+              {primaryLink ? (
+                <span className="text-muted-foreground">
                   {" "}
-                  · send bills to{" "}
-                  <span className="font-medium text-foreground">
-                    {formatWhatsAppDisplayPhone(displayPhone)}
-                  </span>
-                </>
-              ) : null}
-            </span>
-            <Button
-              type="button"
-              variant="link"
-              className="h-auto p-0 text-sm"
-              onClick={() => setOpen(true)}
-            >
+                  · your phone ending {primaryLink.phoneLast4} is linked
+                </span>
+              ) : (
+                <span className="text-muted-foreground"> · link your phone once, then send files</span>
+              )}
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              WhatsApp number is not set on this environment yet.
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {prettyPhone && (
+            <Button type="button" size="sm" variant="outline" onClick={copyPhone}>
+              <Copy className="mr-1 h-4 w-4" />
+              Copy number
+            </Button>
+          )}
+          {openChatUrl && (
+            <Button type="button" size="sm" asChild>
+              <a href={openChatUrl} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="mr-1 h-4 w-4" />
+                Open chat
+              </a>
+            </Button>
+          )}
+          {primaryLink ? (
+            <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(true)}>
               Manage
             </Button>
-          </>
-        ) : (
-          <>
-            <span>Or send bills on WhatsApp</span>
-            <Button
-              type="button"
-              variant="link"
-              className="h-auto p-0 text-sm"
-              onClick={openSetup}
-            >
-              Link a phone
+          ) : (
+            <Button type="button" size="sm" variant="ghost" onClick={openSetup}>
+              Link phone
             </Button>
-          </>
-        )}
+          )}
+        </div>
       </div>
 
       <Dialog
@@ -184,18 +203,15 @@ export function WhatsAppIntakeCard({ orgId, tenantId }: { orgId: string; tenantI
               WhatsApp bills
             </DialogTitle>
             <DialogDescription>
-              Link a phone once. After that, send PDFs, photos, CSV or Excel to Vayura and they appear
-              here for review.
+              Link a phone once. After that, send PDFs, photos, CSV or Excel to{" "}
+              {prettyPhone ?? "Vayura"} and they appear here for review.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 text-sm">
-            {displayPhone && (
-              <p className="text-muted-foreground">
-                Number:{" "}
-                <span className="font-medium text-foreground">
-                  {formatWhatsAppDisplayPhone(displayPhone)}
-                </span>
+            {prettyPhone && (
+              <p className="rounded-md bg-muted/50 px-3 py-2 font-semibold tabular-nums text-foreground">
+                Send to {prettyPhone}
               </p>
             )}
 
@@ -238,22 +254,22 @@ export function WhatsAppIntakeCard({ orgId, tenantId }: { orgId: string; tenantI
                   <p className="text-xs text-muted-foreground">Expires {formatTime(code.expiresAt)}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" onClick={copy}>
+                  <Button size="sm" variant="outline" onClick={copyLinkMessage}>
                     <Copy className="mr-1 h-4 w-4" />
                     Copy message
                   </Button>
-                  {chatUrl && (
+                  {setupChatUrl && (
                     <Button size="sm" asChild>
-                      <a href={chatUrl} target="_blank" rel="noopener noreferrer">
+                      <a href={setupChatUrl} target="_blank" rel="noopener noreferrer">
                         <ExternalLink className="mr-1 h-4 w-4" />
                         Open WhatsApp
                       </a>
                     </Button>
                   )}
                 </div>
-                {chatUrl && (
+                {setupChatUrl && (
                   <div className="flex flex-wrap items-start gap-3">
-                    <WhatsAppQr url={chatUrl} />
+                    <WhatsAppQr url={setupChatUrl} />
                     <p className="max-w-[12rem] text-xs text-muted-foreground">
                       Scan to open chat with the link message filled in.
                     </p>
@@ -266,7 +282,11 @@ export function WhatsAppIntakeCard({ orgId, tenantId }: { orgId: string; tenantI
                 onClick={() => createCode.mutate()}
                 disabled={createCode.isPending}
               >
-                {createCode.isPending ? "Creating…" : links.length > 0 ? "Link another phone" : "Create link code"}
+                {createCode.isPending
+                  ? "Creating…"
+                  : links.length > 0
+                    ? "Link another phone"
+                    : "Create link code"}
               </Button>
             )}
           </div>
