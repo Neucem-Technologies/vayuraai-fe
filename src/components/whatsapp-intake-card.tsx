@@ -163,27 +163,27 @@ export function WhatsAppIntakeCard({ orgId, tenantId }: { orgId: string; tenantI
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {prettyPhone && (
-            <Button type="button" size="sm" variant="outline" onClick={copyPhone}>
-              <Copy className="mr-1 h-4 w-4" />
-              Copy number
+          {primaryLink ? (
+            <Button type="button" size="sm" onClick={() => setOpen(true)}>
+              Manage
+            </Button>
+          ) : (
+            <Button type="button" size="sm" onClick={openSetup}>
+              Link phone
             </Button>
           )}
           {openChatUrl && (
-            <Button type="button" size="sm" asChild>
+            <Button type="button" size="sm" variant="outline" asChild>
               <a href={openChatUrl} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="mr-1 h-4 w-4" />
                 Open chat
               </a>
             </Button>
           )}
-          {primaryLink ? (
-            <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(true)}>
-              Manage
-            </Button>
-          ) : (
-            <Button type="button" size="sm" variant="ghost" onClick={openSetup}>
-              Link phone
+          {prettyPhone && (
+            <Button type="button" size="sm" variant="ghost" onClick={copyPhone}>
+              <Copy className="mr-1 h-4 w-4" />
+              Copy number
             </Button>
           )}
         </div>
