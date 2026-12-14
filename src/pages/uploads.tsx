@@ -440,12 +440,6 @@ export default function Uploads() {
         />
       )}
 
-      {canUpload && orgId && (
-        <div className="mb-4">
-          <WhatsAppIntakeCard orgId={orgId} tenantId={tenantId} />
-        </div>
-      )}
-
       <Card className="mb-4">
         <CardContent className="p-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0 flex-1 space-y-1.5">
@@ -643,6 +637,10 @@ export default function Uploads() {
             )}
           </CardContent>
         </Card>
+      )}
+
+      {canUpload && orgId && (
+        <WhatsAppIntakeCard orgId={orgId} tenantId={tenantId} />
       )}
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
