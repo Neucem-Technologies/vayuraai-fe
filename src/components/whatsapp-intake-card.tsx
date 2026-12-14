@@ -140,7 +140,7 @@ export function WhatsAppIntakeCard({ orgId, tenantId }: { orgId: string; tenantI
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2 text-sm font-medium text-foreground">
             <MessageCircle className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-            Or send bills on WhatsApp
+            Send bills on WhatsApp
           </div>
           {prettyPhone ? (
             <p className="text-sm text-muted-foreground">
