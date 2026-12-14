@@ -508,6 +508,10 @@ export default function Uploads() {
         </CardContent>
       </Card>
 
+      {canUpload && orgId && (
+        <WhatsAppIntakeCard orgId={orgId} tenantId={tenantId} />
+      )}
+
       {canUpload && (
         <Card
           className={cn(
@@ -637,10 +641,6 @@ export default function Uploads() {
             )}
           </CardContent>
         </Card>
-      )}
-
-      {canUpload && orgId && (
-        <WhatsAppIntakeCard orgId={orgId} tenantId={tenantId} />
       )}
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
