@@ -20,6 +20,9 @@ import {
   Leaf,
   UserSearch,
   ClipboardList,
+  Cable,
+  Network,
+  Timer,
 } from "lucide-react";
 import {
   useAuthStore,
@@ -149,6 +152,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
             label: "Uploads",
             href: "/uploads",
           },
+        ]
+      : []),
+
+    ...(canManageTenant
+      ? [
+          { icon: Cable, label: "Connectors", href: "/settings/connectors" },
+          { icon: Network, label: "Mappings", href: "/settings/mappings" },
+          { icon: Timer, label: "Retention", href: "/settings/retention" },
         ]
       : []),
 
