@@ -22,13 +22,28 @@ import { cn } from "@/lib/utils";
 import type { UserType } from "@vayura/api-contracts/common";
 import { getAuthErrorPresentation } from "@/lib/auth-errors";
 import { AuthSplitLayout } from "@/components/auth-split-layout";
+import {
+  PASSWORD_REQUIREMENTS,
+  businessNameSchema,
+  fullNameSchema,
+  strongPasswordSchema,
+  workEmailSchema,
+} from "@/lib/form-validation";
 
 const signupSchema = z.object({
-  fullName: z.string().min(2, "Full name is required"),
-  email: z.string().email("Please enter a valid work email address"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
-  companyName: z.string().min(2, "Company name is required"),
+  fullName: fullNameSchema,
+  email: workEmailSchema,
+  password: strongPasswordSchema,
+  companyName: businessNameSchema("Company name"),
 });
+
+function RequiredMark() {
+  return (
+    <span className="ml-0.5 text-destructive" aria-hidden>
+      *
+    </span>
+  );
+}
 
 export default function Signup() {
   const [, setLocation] = useLocation();
@@ -43,8 +58,9 @@ export default function Signup() {
     accountParam === "sme" ? "sme" : "consultant",
   );
 
-  const form = useForm<z.infer<typeof signupSchema>>({
+  const form = useForm<z.input<typeof signupSchema>, unknown, z.output<typeof signupSchema>>({
     resolver: zodResolver(signupSchema),
+    mode: "onTouched",
     defaultValues: {
       fullName: "",
       email: "",
@@ -53,7 +69,7 @@ export default function Signup() {
     },
   });
 
-  async function onSubmit(values: z.infer<typeof signupSchema>) {
+  async function onSubmit(values: z.output<typeof signupSchema>) {
     setIsLoading(true);
 
     try {
@@ -148,13 +164,17 @@ export default function Signup() {
         </button>
       </div>
 
-      <p className="mt-2 text-xs text-muted-foreground text-center">
+      <p className="mt-2 text-xs text-muted-foreground text-center" data-testid="signup-account-hint">
         {accountType === "consultant"
           ? "Consulting team — manage your full client portfolio"
           : "Business — run carbon accounting and reports for your organisation"}
       </p>
 
-      <div className="mt-6">
+      <p className="mt-4 text-xs text-muted-foreground">
+        Fields marked <span className="text-destructive">*</span> are required.
+      </p>
+
+      <div className="mt-3">
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(onSubmit)}
@@ -165,7 +185,10 @@ export default function Signup() {
               name="fullName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Full name</FormLabel>
+                  <FormLabel>
+                    Full name
+                    <RequiredMark />
+                  </FormLabel>
                   <FormControl>
                     <Input placeholder="Your full name" {...field} />
                   </FormControl>
@@ -179,7 +202,10 @@ export default function Signup() {
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Work email</FormLabel>
+                  <FormLabel>
+                    Work email
+                    <RequiredMark />
+                  </FormLabel>
                   <FormControl>
                     <Input
                       type="email"
@@ -201,6 +227,7 @@ export default function Signup() {
                     {accountType === "consultant"
                       ? "Consulting firm name"
                       : "Organisation name"}
+                    <RequiredMark />
                   </FormLabel>
                   <FormControl>
                     <Input
@@ -222,10 +249,14 @@ export default function Signup() {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Password</FormLabel>
+                  <FormLabel>
+                    Password
+                    <RequiredMark />
+                  </FormLabel>
                   <FormControl>
-                    <Input type="password" {...field} />
+                    <Input type="password" autoComplete="new-password" {...field} />
                   </FormControl>
+                  <p className="text-xs text-muted-foreground">{PASSWORD_REQUIREMENTS}</p>
                   <FormMessage />
                 </FormItem>
               )}

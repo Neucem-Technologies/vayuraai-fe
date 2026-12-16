@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { ApiRequestError } from "@/lib/api-client";
+import { copyText } from "@/lib/form-validation";
 import {
   createWhatsAppLinkCode,
   formatWhatsAppDisplayPhone,
@@ -115,14 +116,28 @@ export function WhatsAppIntakeCard({ orgId, tenantId }: { orgId: string; tenantI
 
   const copyLinkMessage = async () => {
     if (!linkMessage) return;
-    await navigator.clipboard.writeText(linkMessage);
-    toast({ title: "Copied", description: "Send it from the phone that will send bills." });
+    if (await copyText(linkMessage)) {
+      toast({ title: "Copied", description: "Send it from the phone that will send bills." });
+    } else {
+      toast({
+        title: "Could not copy",
+        description: `Select and copy it manually: ${linkMessage}`,
+        variant: "destructive",
+      });
+    }
   };
 
   const copyPhone = async () => {
     if (!prettyPhone) return;
-    await navigator.clipboard.writeText(prettyPhone);
-    toast({ title: "Copied", description: "Vayura WhatsApp number copied." });
+    if (await copyText(prettyPhone)) {
+      toast({ title: "Copied", description: "Vayura WhatsApp number copied." });
+    } else {
+      toast({
+        title: "Could not copy",
+        description: `Select and copy it manually: ${prettyPhone}`,
+        variant: "destructive",
+      });
+    }
   };
 
   const configured = query.data?.configured ?? true;

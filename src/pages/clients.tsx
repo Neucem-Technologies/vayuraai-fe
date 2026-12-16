@@ -10,6 +10,7 @@ import { ApiRequestError } from "@/lib/api-client";
 import { useActiveClientStore } from "@/hooks/use-active-client";
 import { useAuthStore, useCan } from "@/hooks/use-auth";
 import { PageHeader } from "@/components/page-header";
+import { businessNameSchema, cleanText } from "@/lib/form-validation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -85,10 +86,18 @@ const INDUSTRIES = [
 
 const addClientSchema = z
   .object({
-    legalName: z.string().min(2, "Legal name is required"),
-    shortName: z.string().min(1, "Short name is required"),
+    legalName: businessNameSchema("Legal name"),
+    shortName: businessNameSchema("Short name", 1),
     industry: z.string().min(1, "Industry is required"),
-    country: z.string().min(2, "Country is required").default("India"),
+    country: z
+      .string()
+      .transform(cleanText)
+      .pipe(
+        z
+          .string()
+          .min(2, "Country is required")
+          .regex(/^[\p{L}][\p{L}\s.'-]*$/u, "Use letters and spaces only"),
+      ),
   })
   .merge(orgReportingFormSchema);
 
@@ -122,7 +131,7 @@ export default function Clients() {
   const { data: stats } = usePortfolioStats();
   const { toast } = useToast();
   const createClient = useMutation({
-    mutationFn: (values: z.infer<typeof addClientSchema>) =>
+    mutationFn: (values: z.output<typeof addClientSchema>) =>
       createOrganisation({
         legalName: values.legalName,
         shortName: values.shortName,
@@ -154,7 +163,11 @@ export default function Clients() {
   const [addOpen, setAddOpen] = useState(false);
   const [adding, setAdding] = useState(false);
 
-  const addForm = useForm<z.infer<typeof addClientSchema>>({
+  const addForm = useForm<
+    z.input<typeof addClientSchema>,
+    unknown,
+    z.output<typeof addClientSchema>
+  >({
     resolver: zodResolver(addClientSchema),
     defaultValues: {
       legalName: "",
@@ -165,7 +178,7 @@ export default function Clients() {
     },
   });
 
-  async function onAddClient(values: z.infer<typeof addClientSchema>) {
+  async function onAddClient(values: z.output<typeof addClientSchema>) {
     if (!canCreateOrg) return;
 
     setAdding(true);
@@ -390,7 +403,7 @@ export default function Clients() {
           <DialogHeader>
             <DialogTitle>Add a new client</DialogTitle>
             <DialogDescription>
-              Fill in the details below to onboard a new organisation. You can edit all of this later from the client profile.
+              Fill in the details below to onboard a new organisation. Fields marked * are required. You can edit all of this later from the client profile.
             </DialogDescription>
           </DialogHeader>
 
@@ -402,7 +415,9 @@ export default function Clients() {
                   name="legalName"
                   render={({ field }) => (
                     <FormItem className="sm:col-span-2">
-                      <FormLabel>Legal name</FormLabel>
+                      <FormLabel>
+                        Legal name<span className="ml-0.5 text-destructive">*</span>
+                      </FormLabel>
                       <FormControl>
                         <Input placeholder="e.g. Sahyadri Cements Ltd" {...field} />
                       </FormControl>
@@ -416,7 +431,9 @@ export default function Clients() {
                   name="shortName"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Short name</FormLabel>
+                      <FormLabel>
+                        Short name<span className="ml-0.5 text-destructive">*</span>
+                      </FormLabel>
                       <FormControl>
                         <Input placeholder="e.g. Sahyadri" {...field} />
                       </FormControl>
@@ -430,7 +447,9 @@ export default function Clients() {
                   name="industry"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Industry</FormLabel>
+                      <FormLabel>
+                        Industry<span className="ml-0.5 text-destructive">*</span>
+                      </FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger><SelectValue placeholder="Select industry" /></SelectTrigger>
@@ -451,7 +470,9 @@ export default function Clients() {
                   name="country"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Country</FormLabel>
+                      <FormLabel>
+                        Country<span className="ml-0.5 text-destructive">*</span>
+                      </FormLabel>
                       <FormControl>
                         <Input placeholder="e.g. India" {...field} />
                       </FormControl>
