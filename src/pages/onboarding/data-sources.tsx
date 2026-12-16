@@ -53,10 +53,10 @@ const INDUSTRIES = [
 
 const schema = z
   .object({
-    legalName: z.string().min(2, "Required"),
-    shortName: z.string().min(1, "Required"),
+    legalName: z.string().trim().min(2, "Required").regex(/[\p{L}\p{N}]/u, "Enter a valid name"),
+    shortName: z.string().trim().min(1, "Required").regex(/[\p{L}\p{N}]/u, "Enter a valid name"),
     industry: z.string().min(1, "Required"),
-    country: z.string().min(2, "Required"),
+    country: z.string().trim().min(2, "Required"),
     facilityName: z.string().optional(),
     facilityType: z.string().optional(),
     facilityAddress: z.string().optional(),
