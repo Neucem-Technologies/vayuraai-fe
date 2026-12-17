@@ -55,6 +55,7 @@ import SettingsUsers from "@/pages/settings/users";
 import SettingsFirm from "@/pages/settings/firm";
 import SettingsControls from "@/pages/settings/controls";
 import SettingsConnectors from "@/pages/settings/connectors";
+import ConnectorPulls from "@/pages/settings/connector-pulls";
 import SettingsMappings from "@/pages/settings/mappings";
 import SettingsRetention from "@/pages/settings/retention";
 import Policies from "@/pages/policies";
@@ -422,6 +423,16 @@ function Router() {
         component={() => (
           <ProtectedRoute
             component={SettingsControls}
+            requireActiveClient
+          />
+        )}
+      />
+
+      <Route
+        path="/settings/connectors/pulls"
+        component={() => (
+          <ProtectedRoute
+            component={ConnectorPulls}
             requireActiveClient
           />
         )}
