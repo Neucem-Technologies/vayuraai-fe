@@ -62,9 +62,16 @@ export type PipelineFailedEvent = IngestionPipelineEventBase & {
   uploadStatus: 'failed';
 };
 
+/** Sent after the import-run row commits. Recent pulls refetches its list from this. */
+export type RunStatusEvent = IngestionPipelineEventBase & {
+  type: 'run_status';
+  runStatus: 'running' | 'needs_review' | 'completed' | 'failed';
+};
+
 export type IngestionPipelineEvent =
   | UploadStatusEvent
   | StepStartedEvent
   | StepCompletedEvent
   | PipelineCompletedEvent
-  | PipelineFailedEvent;
+  | PipelineFailedEvent
+  | RunStatusEvent;

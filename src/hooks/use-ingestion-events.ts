@@ -10,6 +10,33 @@ import { friendlyIngestionError } from '@/lib/ingestion-errors';
 import { invalidateOrgWorkspace } from '@/lib/query-invalidation';
 
 const RECONNECT_MS = 3000;
+const RUN_LIST_REFRESH_MS = 400;
+const runListRefreshTimers = new Map<string, number>();
+
+function scheduleRunListRefresh(
+  queryClient: ReturnType<typeof useQueryClient>,
+  orgId: string,
+  uploadId: string,
+  runStatus: string,
+): void {
+  const rows = queryClient.getQueryData<Array<{ documentUploadId: string | null; status: string }>>([
+    'integrations',
+    orgId,
+    'runs',
+  ]);
+  const current = rows?.find((row) => row.documentUploadId === uploadId);
+  if (current?.status === runStatus) return;
+
+  const pending = runListRefreshTimers.get(orgId);
+  if (pending !== undefined) window.clearTimeout(pending);
+  runListRefreshTimers.set(
+    orgId,
+    window.setTimeout(() => {
+      runListRefreshTimers.delete(orgId);
+      void queryClient.invalidateQueries({ queryKey: ['integrations', orgId, 'runs'] });
+    }, RUN_LIST_REFRESH_MS),
+  );
+}
 
 function isPipelineEvent(value: unknown): value is IngestionPipelineEvent {
   if (!value || typeof value !== 'object') return false;
@@ -23,6 +50,11 @@ function applyEvent(
   orgId: string,
 ): void {
   const { uploadId } = event;
+
+  if (event.type === 'run_status') {
+    scheduleRunListRefresh(queryClient, orgId, uploadId, event.runStatus);
+    return;
+  }
 
   switch (event.type) {
     case 'upload_status':
@@ -131,6 +163,11 @@ export function useIngestionEvents(): void {
       }
       socketRef.current?.close();
       socketRef.current = null;
+      const pending = runListRefreshTimers.get(orgId);
+      if (pending !== undefined) {
+        window.clearTimeout(pending);
+        runListRefreshTimers.delete(orgId);
+      }
     };
   }, [orgId, isAuthenticated, patchUpload, queryClient, setWsConnected]);
 }

@@ -248,6 +248,13 @@ export default function Uploads() {
     },
 
     onError: (err: Error) => {
+      if (err instanceof ApiRequestError && err.code === "DUPLICATE_CONTENT") {
+        setConfirmOpen(false);
+        setPendingUpload(null);
+        setUploadError(err.message);
+        return;
+      }
+
       if (err instanceof ApiRequestError && err.code === "DUPLICATE_UPLOAD") {
         setConfirmOpen(true);
         setPendingUpload(
