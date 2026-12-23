@@ -83,11 +83,18 @@ export async function copyText(text: string): Promise<boolean> {
   try {
     const el = document.createElement("textarea");
     el.value = text;
-    el.setAttribute("readonly", "");
+    el.setAttribute("aria-hidden", "true");
     el.style.position = "fixed";
-    el.style.top = "0";
-    el.style.left = "-9999px";
-    el.style.opacity = "0";
+    el.style.top = "8px";
+    el.style.left = "8px";
+    el.style.width = "1px";
+    el.style.height = "1px";
+    el.style.padding = "0";
+    el.style.border = "none";
+    el.style.outline = "none";
+    el.style.boxShadow = "none";
+    el.style.background = "transparent";
+    el.style.opacity = "0.01";
     document.body.appendChild(el);
     el.focus();
     el.select();
