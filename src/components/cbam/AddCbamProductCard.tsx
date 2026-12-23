@@ -93,6 +93,8 @@ export function AddCbamProductCard({
   }, [cnSearch, entries, productKey]);
 
   const cnDigits = normalizeCn(cnCode);
+  const cnTyped = cnCode.trim().length > 0;
+  const cnFormatInvalid = cnTyped && (cnDigits.length < 4 || cnDigits.length > 8);
   const excludedMatch = EXCLUDED_CN_PREFIXES.find((p) => cnDigits.startsWith(p));
   const matchedEntry = useMemo(
     () => (entries.length > 0 ? findMatchingOjEntry(entries, cnDigits) : null),
@@ -232,8 +234,23 @@ export function AddCbamProductCard({
                 inputMode="numeric"
                 placeholder="e.g. 7208 or 7601 10 00"
                 value={cnCode}
+                aria-invalid={cnFormatInvalid || Boolean(excludedMatch) || sectorMismatch}
+                className={
+                  cnFormatInvalid || excludedMatch || sectorMismatch
+                    ? "border-destructive focus-visible:ring-destructive"
+                    : undefined
+                }
                 onChange={(e) => setCnCode(e.target.value)}
               />
+              {cnFormatInvalid ? (
+                <p className="text-xs text-destructive">
+                  Enter a 4–8 digit Annex I CN code, for example 7208 or 7601 10 00.
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Use 4 to 8 digits. Scrap codes such as 7204 and 7602 are not allowed.
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">

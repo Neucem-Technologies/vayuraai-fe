@@ -928,7 +928,15 @@ export function CbamProductCard({
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  onClick={() => removeInputMut.mutate(inp.id)}
+                                  onClick={() => {
+                                    if (
+                                      window.confirm(
+                                        `Remove “${inp.inputName}” from this product?`,
+                                      )
+                                    ) {
+                                      removeInputMut.mutate(inp.id);
+                                    }
+                                  }}
                                   disabled={removeInputMut.isPending}
                                   aria-label={`Remove ${inp.inputName}`}
                                 >
