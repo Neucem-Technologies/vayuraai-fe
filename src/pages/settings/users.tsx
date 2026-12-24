@@ -365,7 +365,7 @@ export default function SettingsUsers() {
                     </TableCell>
 
                     <TableCell>
-                      {canManageTeam && member.status === "active" ? (
+                      {canManageTeam && member.status === "active" && member.id !== user?.id ? (
                         <Select
                           value={member.role}
                           onValueChange={(next) =>
