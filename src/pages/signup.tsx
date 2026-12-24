@@ -1,11 +1,13 @@
+
 import { z } from "zod";
 import { Link, useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "@/hooks/use-toast";
-import { Cloud, ArrowRight, Briefcase, Building2 } from "lucide-react";
+import { ArrowRight, Briefcase, Building2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/brand-logo";
 import {
   Form,
   FormControl,
@@ -15,35 +17,50 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { useAuthStore } from "@/hooks/use-auth";
 import * as authApi from "@/lib/auth-api";
 import { cn } from "@/lib/utils";
-import { resolvePostLoginPath } from "@vayura/api-contracts/profile";
 import type { UserType } from "@vayura/api-contracts/common";
 import { getAuthErrorPresentation } from "@/lib/auth-errors";
 import { AuthSplitLayout } from "@/components/auth-split-layout";
+import {
+  PASSWORD_REQUIREMENTS,
+  businessNameSchema,
+  fullNameSchema,
+  strongPasswordSchema,
+  workEmailSchema,
+} from "@/lib/form-validation";
 
 const signupSchema = z.object({
-  fullName: z.string().min(2, "Full name is required"),
-  email: z.string().email("Please enter a valid work email address"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
-  companyName: z.string().min(2, "Company name is required"),
+  fullName: fullNameSchema,
+  email: workEmailSchema,
+  password: strongPasswordSchema,
+  companyName: businessNameSchema("Company name"),
 });
+
+function RequiredMark() {
+  return (
+    <span className="ml-0.5 text-destructive" aria-hidden>
+      *
+    </span>
+  );
+}
 
 export default function Signup() {
   const [, setLocation] = useLocation();
-  const establishSessionFromLogin = useAuthStore((state) => state.establishSessionFromLogin);
   const [isLoading, setIsLoading] = useState(false);
+
   const accountParam =
     typeof window !== "undefined"
       ? new URLSearchParams(window.location.search).get("account")
       : null;
+
   const [accountType, setAccountType] = useState<Exclude<UserType, "verifier">>(
     accountParam === "sme" ? "sme" : "consultant",
   );
 
-  const form = useForm<z.infer<typeof signupSchema>>({
+  const form = useForm<z.input<typeof signupSchema>, unknown, z.output<typeof signupSchema>>({
     resolver: zodResolver(signupSchema),
+    mode: "onTouched",
     defaultValues: {
       fullName: "",
       email: "",
@@ -52,29 +69,44 @@ export default function Signup() {
     },
   });
 
-  async function onSubmit(values: z.infer<typeof signupSchema>) {
+  async function onSubmit(values: z.output<typeof signupSchema>) {
     setIsLoading(true);
+
     try {
-      await authApi.register(values.email, values.password, accountType, values.fullName);
-      if (values.companyName.trim()) {
-        try {
-          sessionStorage.setItem('vayura_signup_company', values.companyName.trim());
-        } catch {
-          /* ignore */
-        }
+      await authApi.register(
+        values.email.trim(),
+        values.password,
+        accountType,
+        values.fullName.trim(),
+      );
+
+      try {
+        sessionStorage.setItem("vayura_signup_email", values.email.trim());
+        sessionStorage.setItem(
+          "vayura_signup_company",
+          values.companyName.trim(),
+        );
+      } catch {
+        // Ignore session storage errors.
       }
-      const data = await authApi.login(values.email, values.password);
-      const profile = await establishSessionFromLogin(data.user);
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      const { onboardingComplete } = useAuthStore.getState();
-      const path = resolvePostLoginPath(profile, onboardingComplete);
-      setLocation(path);
-    } catch (e) {
-      const { title, description, emailFieldMessage } = getAuthErrorPresentation(e, "signup");
+
+      setLocation("/verify-email");
+    } catch (error) {
+      const { title, description, emailFieldMessage } =
+        getAuthErrorPresentation(error, "signup");
+
       if (emailFieldMessage) {
-        form.setError("email", { type: "server", message: emailFieldMessage });
+        form.setError("email", {
+          type: "server",
+          message: emailFieldMessage,
+        });
       }
-      toast({ variant: "destructive", title, description });
+
+      toast({
+        variant: "destructive",
+        title,
+        description,
+      });
     } finally {
       setIsLoading(false);
     }
@@ -82,17 +114,20 @@ export default function Signup() {
 
   return (
     <AuthSplitLayout>
-      <div className="flex items-center gap-2 mb-8">
-        <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
-          <Cloud className="text-primary-foreground w-6 h-6" />
-        </div>
-        <span className="font-bold text-2xl tracking-tight">Vayura</span>
+      <div className="mb-8">
+        <BrandLogo className="h-9" />
       </div>
 
-      <h2 className="text-3xl font-semibold tracking-tight text-foreground">Create your account</h2>
+      <h2 className="text-3xl font-semibold tracking-tight text-foreground">
+        Create your account
+      </h2>
+
       <p className="mt-2 text-sm text-muted-foreground">
         Already have an account?{" "}
-        <Link href="/login" className="font-medium text-primary hover:text-primary/90">
+        <Link
+          href="/login"
+          className="font-medium text-primary hover:text-primary/90"
+        >
           Sign in
         </Link>
       </p>
@@ -112,6 +147,7 @@ export default function Signup() {
           <Briefcase className="w-3.5 h-3.5" />
           Consultant
         </button>
+
         <button
           type="button"
           onClick={() => setAccountType("sme")}
@@ -128,21 +164,31 @@ export default function Signup() {
         </button>
       </div>
 
-      <p className="mt-2 text-xs text-muted-foreground text-center">
+      <p className="mt-2 text-xs text-muted-foreground text-center" data-testid="signup-account-hint">
         {accountType === "consultant"
           ? "Consulting team — manage your full client portfolio"
           : "Business — run carbon accounting and reports for your organisation"}
       </p>
 
-      <div className="mt-6">
+      <p className="mt-4 text-xs text-muted-foreground">
+        Fields marked <span className="text-destructive">*</span> are required.
+      </p>
+
+      <div className="mt-3">
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <form
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="space-y-5"
+          >
             <FormField
               control={form.control}
               name="fullName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Full name</FormLabel>
+                  <FormLabel>
+                    Full name
+                    <RequiredMark />
+                  </FormLabel>
                   <FormControl>
                     <Input placeholder="Your full name" {...field} />
                   </FormControl>
@@ -156,9 +202,16 @@ export default function Signup() {
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Work email</FormLabel>
+                  <FormLabel>
+                    Work email
+                    <RequiredMark />
+                  </FormLabel>
                   <FormControl>
-                    <Input placeholder="name@company.com" {...field} />
+                    <Input
+                      type="email"
+                      placeholder="name@company.com"
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -170,10 +223,19 @@ export default function Signup() {
               name="companyName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{accountType === "consultant" ? "Consulting firm name" : "Organisation name"}</FormLabel>
+                  <FormLabel>
+                    {accountType === "consultant"
+                      ? "Consulting firm name"
+                      : "Organisation name"}
+                    <RequiredMark />
+                  </FormLabel>
                   <FormControl>
                     <Input
-                      placeholder={accountType === "consultant" ? "Your firm name" : "Your company name"}
+                      placeholder={
+                        accountType === "consultant"
+                          ? "Your firm name"
+                          : "Your company name"
+                      }
                       {...field}
                     />
                   </FormControl>
@@ -187,16 +249,24 @@ export default function Signup() {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Password</FormLabel>
+                  <FormLabel>
+                    Password
+                    <RequiredMark />
+                  </FormLabel>
                   <FormControl>
-                    <Input type="password" {...field} />
+                    <Input type="password" autoComplete="new-password" {...field} />
                   </FormControl>
+                  <p className="text-xs text-muted-foreground">{PASSWORD_REQUIREMENTS}</p>
                   <FormMessage />
                 </FormItem>
               )}
             />
 
-            <Button type="submit" className="w-full mt-2" disabled={isLoading}>
+            <Button
+              type="submit"
+              className="w-full mt-2"
+              disabled={isLoading}
+            >
               {isLoading ? "Creating account..." : "Start 14-day free trial"}
               {!isLoading && <ArrowRight className="ml-2 w-4 h-4" />}
             </Button>
@@ -206,7 +276,9 @@ export default function Signup() {
                 <span className="w-full border-t" />
               </div>
               <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">or</span>
+                <span className="bg-background px-2 text-muted-foreground">
+                  or
+                </span>
               </div>
             </div>
 

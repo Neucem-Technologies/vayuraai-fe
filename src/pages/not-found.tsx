@@ -1,15 +1,13 @@
 import { Link } from "wouter";
-import { Cloud, ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/brand-logo";
 
 export default function NotFound() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-background px-6">
-      <div className="flex items-center gap-2 mb-8">
-        <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
-          <Cloud className="text-primary-foreground w-6 h-6" />
-        </div>
-        <span className="font-bold text-2xl tracking-tight">Vayura</span>
+      <div className="mb-8">
+        <BrandLogo className="h-9" />
       </div>
       <div className="text-center max-w-md">
         <p className="text-sm font-medium text-primary mb-3">404 — Page not found</p>
