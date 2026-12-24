@@ -79,6 +79,16 @@ export type CbamProductPeriodDto = {
   notes: string;
 };
 
+export type CbamSupplierEvidenceDto = {
+  id: string;
+  kind: string;
+  title: string;
+  originalFilename: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+};
+
 export type CbamSupplierRequestDto = {
   id: string;
   cbamProductId: string;
@@ -98,6 +108,7 @@ export type CbamSupplierRequestDto = {
   submittedNotes: string;
   submittedAt: string | null;
   appliedInputId: string | null;
+  evidenceAttachments: CbamSupplierEvidenceDto[];
   expiresAt: string;
   createdAt: string;
 };
@@ -285,11 +296,13 @@ export type PublicCbamSupplierRequestDto = {
   expiresAt: string;
   submittedDirectKgCo2ePerUnit: number | null;
   submittedIndirectKgCo2ePerUnit: number | null;
+  cannotProvideIntensity: boolean;
   submittedInstallation: string;
   submittedCountry: string;
   submittedVerificationRef: string;
   submittedNotes: string;
   submittedAt: string | null;
+  evidenceAttachments: CbamSupplierEvidenceDto[];
 };
 
 const cbamBase = (orgId: string) => `/api/v1/organisations/${orgId}/cbam`;
@@ -567,19 +580,62 @@ export async function getPublicCbamSupplierRequest(
 export async function submitPublicCbamSupplierRequest(
   token: string,
   body: {
-    directKgCo2ePerUnit: number;
+    cannotProvideIntensity?: boolean;
+    directKgCo2ePerUnit?: number;
     indirectKgCo2ePerUnit?: number;
     installationName?: string;
     country?: string;
     verificationRef?: string;
     notes?: string;
   },
-): Promise<{ status: CbamSupplierRequestStatus; submittedAt: string }> {
-  return apiFetch<{ status: CbamSupplierRequestStatus; submittedAt: string }>(
-    `/api/v1/public/cbam-supplier-requests/${encodeURIComponent(token)}`,
-    {
-      method: "POST",
-      body: JSON.stringify(body),
-    },
-  );
+  files: File[] = [],
+): Promise<{
+  status: CbamSupplierRequestStatus;
+  totalKgCo2ePerUnit: number | null;
+  cannotProvideIntensity: boolean;
+  evidenceCount: number;
+}> {
+  const form = new FormData();
+  if (body.cannotProvideIntensity) form.append("cannotProvideIntensity", "true");
+  if (body.directKgCo2ePerUnit !== undefined) {
+    form.append("directKgCo2ePerUnit", String(body.directKgCo2ePerUnit));
+  }
+  if (body.indirectKgCo2ePerUnit !== undefined) {
+    form.append("indirectKgCo2ePerUnit", String(body.indirectKgCo2ePerUnit));
+  }
+  if (body.installationName) form.append("installationName", body.installationName);
+  if (body.country) form.append("country", body.country);
+  if (body.verificationRef) form.append("verificationRef", body.verificationRef);
+  if (body.notes) form.append("notes", body.notes);
+  for (const file of files) {
+    form.append("evidence", file);
+  }
+
+  return apiFetch<{
+    status: CbamSupplierRequestStatus;
+    totalKgCo2ePerUnit: number | null;
+    cannotProvideIntensity: boolean;
+    evidenceCount: number;
+  }>(`/api/v1/public/cbam-supplier-requests/${encodeURIComponent(token)}`, {
+    method: "POST",
+    body: form,
+  });
+}
+
+export function publicCbamSupplierEvidenceUrl(
+  token: string,
+  evidenceId: string,
+  download = false,
+): string {
+  const query = download ? "?download=1" : "";
+  return `${apiBaseUrl()}/api/v1/public/cbam-supplier-requests/${encodeURIComponent(token)}/evidence/${evidenceId}/content${query}`;
+}
+
+export function cbamSupplierEvidenceContentUrl(
+  orgId: string,
+  evidenceId: string,
+  download = false,
+): string {
+  const query = download ? "?download=1" : "";
+  return `${apiBaseUrl()}${cbamBase(orgId)}/supplier-evidence/${evidenceId}/content${query}`;
 }

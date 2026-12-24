@@ -1,14 +1,17 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, FileText } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, FileText, Plus, Search } from "lucide-react";
 import { AddCbamProductCard } from "@/components/cbam/AddCbamProductCard";
 import { CbamEasyStartGuide } from "@/components/cbam/CbamEasyStartGuide";
-import { CbamProductCard } from "@/components/cbam/CbamProductCard";
+import { CbamPlantBillsPanel } from "@/components/cbam/CbamPlantBillsPanel";
+import { CbamSimpleProductPanel } from "@/components/cbam/CbamSimpleProductPanel";
+import { CbamProductRow } from "@/components/cbam/CbamProductRow";
 import { ImportCbamProductsCard } from "@/components/cbam/ImportCbamProductsCard";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -45,6 +48,14 @@ function formatTco2e(value: number) {
   return "0 tCO₂e";
 }
 
+function pickDefaultSelectedId(
+  products: Array<{ id: string; summary: { dataGaps: { totalGapCount: number } } }>,
+): string | null {
+  if (products.length === 0) return null;
+  const withGaps = products.find((p) => p.summary.dataGaps.totalGapCount > 0);
+  return (withGaps ?? products[0])!.id;
+}
+
 export default function Cbam() {
   const orgId = useActiveClientStore((s) => s.activeClientId);
   const isSme = useIsSmeWorkspace();
@@ -53,6 +64,10 @@ export default function Cbam() {
   const [year, setYear] = useState<number>(2026);
   const [downloadingCsv, setDownloadingCsv] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [addPanel, setAddPanel] = useState<"closed" | "import" | "single">("closed");
+  const [search, setSearch] = useState("");
+  const [aboutOpen, setAboutOpen] = useState(false);
 
   const productsQuery = useQuery({
     queryKey: ["cbam", orgId, year],
@@ -75,6 +90,25 @@ export default function Cbam() {
 
   const products = productsQuery.data ?? [];
   const facilities = facilitiesQuery.data ?? [];
+
+  useEffect(() => {
+    if (!productsQuery.data) return;
+    setSelectedProductId((prev) => {
+      if (prev && productsQuery.data.some((p) => p.id === prev)) return prev;
+      return pickDefaultSelectedId(productsQuery.data);
+    });
+  }, [productsQuery.data, year]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return products;
+    return products.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.cnCode.includes(q.replace(/\D/g, "")) ||
+        p.cnCode.toLowerCase().includes(q),
+    );
+  }, [products, search]);
 
   const totals = products.reduce(
     (acc, p) => {
@@ -112,10 +146,10 @@ export default function Cbam() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="CBAM"
-        subtitle="Tell your EU buyer the CO₂ in each tonne you export. Start with your product list and volumes — use EU defaults first if you have no plant data yet, then improve with suppliers."
+        subtitle="Add products and EU tonnes. Use the EU default, or replace it with plant data."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
@@ -168,11 +202,7 @@ export default function Cbam() {
         </Alert>
       ) : productsQuery.isLoading ? (
         <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-24 w-full" />
-            ))}
-          </div>
+          <Skeleton className="h-10 w-full" />
           <Skeleton className="h-48 w-full" />
         </div>
       ) : productsQuery.isError ? (
@@ -181,7 +211,7 @@ export default function Cbam() {
           <AlertDescription>{errorMessage(productsQuery.error)}</AlertDescription>
         </Alert>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {!canWrite && (
             <Alert>
               <AlertTitle>View only</AlertTitle>
@@ -194,84 +224,60 @@ export default function Cbam() {
 
           <CbamEasyStartGuide year={year} products={products} canWrite={canWrite} />
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Card>
-              <CardContent className="pt-4">
-                <p className="text-xs text-muted-foreground">Registered CBAM goods</p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums">{products.length}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-4">
-                <p className="text-xs text-muted-foreground">EU exported volume ({year})</p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums">
+          {canWrite && products.length > 0 && orgId && (
+            <CbamPlantBillsPanel
+              orgId={orgId}
+              year={year}
+              products={products}
+              catalogue={catalogueQuery.data}
+              canWrite={canWrite}
+              defaultOpen={false}
+            />
+          )}
+
+          {products.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border bg-muted/20 px-3 py-2 text-xs sm:text-sm">
+              <span>
+                <strong className="tabular-nums">{products.length}</strong>{" "}
+                <span className="text-muted-foreground">products</span>
+              </span>
+              <span>
+                <strong className="tabular-nums">
                   {totals.exportedTonnes.toLocaleString(undefined, { maximumFractionDigits: 1 })} t
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-4">
-                <p className="text-xs text-muted-foreground">Embedded emissions ({year})</p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums">
+                </strong>{" "}
+                <span className="text-muted-foreground">exported</span>
+              </span>
+              <span>
+                <strong className="tabular-nums">
                   {totals.actualTco2e > 0
                     ? `${totals.actualTco2e.toLocaleString(undefined, { maximumFractionDigits: 1 })} tCO₂e`
                     : "—"}
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-4">
-                <p className="text-xs text-muted-foreground">vs EU defaults ({year})</p>
-                <p
-                  className={`mt-1 text-2xl font-semibold tabular-nums ${
-                    totals.savingsTco2e > 0
-                      ? "text-emerald-700"
-                      : totals.savingsTco2e < 0
-                        ? "text-amber-700"
-                        : ""
-                  }`}
-                >
+                </strong>{" "}
+                <span className="text-muted-foreground">embedded</span>
+              </span>
+              <span
+                className={
+                  totals.savingsTco2e > 0
+                    ? "text-emerald-700"
+                    : totals.savingsTco2e < 0
+                      ? "text-amber-700"
+                      : ""
+                }
+              >
+                <strong className="tabular-nums">
                   {totals.actualTco2e > 0 || totals.savingsTco2e !== 0
                     ? formatTco2e(totals.savingsTco2e)
                     : "—"}
-                </p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  {totals.savingsTco2e > 0
-                    ? "Liability avoided vs OJ defaults"
-                    : totals.savingsTco2e < 0
-                      ? "Above OJ default intensity"
-                      : "Add volume and inputs to compare"}
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-
-          {totals.openGaps > 0 && (
-            <Alert>
-              <AlertTitle className="text-xs font-semibold">
-                {totals.openGaps} open data or evidence gap{totals.openGaps === 1 ? "" : "s"}
-              </AlertTitle>
-              <AlertDescription className="text-xs text-muted-foreground">
-                Close gaps on each product card before you send the buyer pack to your EU importer.
-              </AlertDescription>
-            </Alert>
-          )}
-
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            CBAM uses dedicated plant and supplier factors only — never generic corporate factors
-            (e.g. DEFRA steel_virgin). Intensities are compared to Official Journal{" "}
-            {catalogueQuery.data?.defaultSourceVersion ?? "IR (EU) 2026/1740"} defaults with
-            mandatory +10% (2026), +20% (2027), and +30% (2028+) mark-ups.
-          </p>
-
-          {catalogueQuery.isError && (
-            <Alert variant="destructive">
-              <AlertTitle>CN catalogue unavailable</AlertTitle>
-              <AlertDescription>
-                {errorMessage(catalogueQuery.error)} Product registration may be limited until this
-                reloads.
-              </AlertDescription>
-            </Alert>
+                </strong>{" "}
+                <span className="text-muted-foreground">vs defaults</span>
+              </span>
+              {totals.openGaps > 0 && (
+                <span className="text-muted-foreground">
+                  <strong className="text-foreground tabular-nums">{totals.openGaps}</strong> open
+                  gaps
+                </span>
+              )}
+            </div>
           )}
 
           {canWrite && facilities.length === 0 && (
@@ -287,39 +293,162 @@ export default function Cbam() {
             </Alert>
           )}
 
-          <ImportCbamProductsCard orgId={orgId} year={year} canWrite={canWrite} />
+          {catalogueQuery.isError && (
+            <Alert variant="destructive">
+              <AlertTitle>CN catalogue unavailable</AlertTitle>
+              <AlertDescription>
+                {errorMessage(catalogueQuery.error)} Product registration may be limited until this
+                reloads.
+              </AlertDescription>
+            </Alert>
+          )}
 
-          {products.length === 0 && !canWrite ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {products.length > 0 && (
+              <div className="relative min-w-[180px] flex-1 sm:max-w-xs">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  className="h-9 pl-8"
+                  placeholder="Search name or CN…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+            )}
+            {canWrite && (
+              <>
+                <Button
+                  type="button"
+                  variant={addPanel === "import" ? "default" : "outline"}
+                  size="sm"
+                  className="h-9"
+                  onClick={() => setAddPanel((p) => (p === "import" ? "closed" : "import"))}
+                >
+                  <Plus className="mr-1 h-4 w-4" />
+                  Import spreadsheet
+                </Button>
+                <Button
+                  type="button"
+                  variant={addPanel === "single" ? "default" : "outline"}
+                  size="sm"
+                  className="h-9"
+                  onClick={() => setAddPanel((p) => (p === "single" ? "closed" : "single"))}
+                >
+                  Add one product
+                </Button>
+              </>
+            )}
+          </div>
+
+          {addPanel === "import" && orgId && (
+            <ImportCbamProductsCard orgId={orgId} year={year} canWrite={canWrite} />
+          )}
+          {addPanel === "single" && orgId && (
+            <AddCbamProductCard
+              orgId={orgId}
+              canWrite={canWrite}
+              year={year}
+              catalogue={catalogueQuery.data}
+              catalogueLoading={catalogueQuery.isLoading}
+              facilities={facilities}
+              defaultCollapsed={false}
+            />
+          )}
+
+          {products.length === 0 ? (
             <Card>
-              <CardContent className="py-10 text-center">
-                <p className="text-sm font-medium text-foreground">No CBAM products for {year}</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  No products have been registered for this year yet.
+              <CardContent className="space-y-3 py-10 text-center">
+                <p className="text-sm font-medium text-foreground">No products yet</p>
+                <p className="text-sm text-muted-foreground">
+                  {canWrite
+                    ? "Import a spreadsheet or add one product. The same list is used for every year."
+                    : "No products have been added yet."}
                 </p>
+                {canWrite && addPanel === "closed" && (
+                  <div className="flex flex-wrap justify-center gap-2 pt-1">
+                    <Button type="button" size="sm" onClick={() => setAddPanel("import")}>
+                      Import spreadsheet
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setAddPanel("single")}
+                    >
+                      Add one product
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           ) : (
-            products.map((product) => (
-              <CbamProductCard
-                key={`${product.id}-${year}`}
-                product={product}
-                orgId={orgId}
-                year={year}
-                canWrite={canWrite}
-                catalogue={catalogueQuery.data}
-              />
-            ))
+            <div className="overflow-hidden rounded-md border bg-background">
+              <div className="border-b bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground">
+                {filtered.length === products.length
+                  ? `${products.length} product${products.length === 1 ? "" : "s"}`
+                  : `${filtered.length} of ${products.length} products`}
+                {" · "}
+                Open a product to add tonnes or plant data
+              </div>
+              {filtered.length === 0 ? (
+                <p className="px-3 py-8 text-center text-sm text-muted-foreground">
+                  No products match “{search}”.
+                </p>
+              ) : (
+                filtered.map((product) => {
+                  const expanded = selectedProductId === product.id;
+                  return (
+                    <div key={`${product.id}-${year}`}>
+                      <CbamProductRow
+                        product={product}
+                        orgId={orgId}
+                        year={year}
+                        canWrite={canWrite}
+                        expanded={expanded}
+                        onToggle={() =>
+                          setSelectedProductId((id) => (id === product.id ? null : product.id))
+                        }
+                      />
+                      {expanded && (
+                        <div className="border-b bg-muted/10 px-2 pb-3 sm:px-3">
+                          <CbamSimpleProductPanel
+                            product={product}
+                            orgId={orgId}
+                            year={year}
+                            canWrite={canWrite}
+                            catalogue={catalogueQuery.data}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
           )}
 
-          <AddCbamProductCard
-            orgId={orgId}
-            canWrite={canWrite}
-            year={year}
-            catalogue={catalogueQuery.data}
-            catalogueLoading={catalogueQuery.isLoading}
-            facilities={facilities}
-            defaultCollapsed={products.length > 0}
-          />
+          <div>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+              onClick={() => setAboutOpen((v) => !v)}
+            >
+              {aboutOpen ? (
+                <ChevronDown className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronRight className="h-3.5 w-3.5" />
+              )}
+              About EU default intensities
+            </button>
+            {aboutOpen && (
+              <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+                CBAM uses dedicated plant and supplier factors only — never generic corporate
+                factors (e.g. DEFRA steel_virgin). Intensities are compared to Official Journal{" "}
+                {catalogueQuery.data?.defaultSourceVersion ?? "IR (EU) 2026/1740"} defaults with
+                mandatory +10% (2026), +20% (2027), and +30% (2028+) mark-ups.
+              </p>
+            )}
+          </div>
         </div>
       )}
     </div>

@@ -37,6 +37,7 @@ import {
   CBAM_PRODUCT_LABEL,
   CBAM_ROUTE_OPTIONS,
   cbamEvidenceContentUrl,
+  cbamSupplierEvidenceContentUrl,
   createCbamSupplierRequest,
   deleteCbamEvidence,
   deleteCbamInput,
@@ -56,6 +57,11 @@ import {
   type CbamSourceType,
 } from "@/lib/cbam-api";
 import { listUploads } from "@/lib/uploads-api";
+import { copyText } from "@/lib/form-validation";
+import {
+  CbamBillToInputHelper,
+  type BillHelperDraft,
+} from "@/components/cbam/CbamBillToInputHelper";
 
 const BASIS_LABEL: Record<string, string> = {
   no_data: "No data yet",
@@ -285,13 +291,17 @@ export function CbamProductCard({
   year,
   canWrite,
   catalogue,
+  variant = "full",
 }: {
   product: CbamProductDto;
   orgId: string;
   year: number;
   canWrite: boolean;
   catalogue?: CbamCatalogueDto;
+  /** "panel" = open under a list row; lighter header, no duplicate/remove (row owns those). */
+  variant?: "full" | "panel";
 }) {
+  const isPanel = variant === "panel";
   const queryClient = useQueryClient();
   const s = product.summary;
   const hasData = s.inputCount > 0;
@@ -313,6 +323,8 @@ export function CbamProductCard({
   const [factorRoute, setFactorRoute] = useState(product.route);
   const [supplierName, setSupplierName] = useState("");
   const [evidenceNote, setEvidenceNote] = useState("");
+  const [showAdvancedInput, setShowAdvancedInput] = useState(false);
+  const [showManualInput, setShowManualInput] = useState(false);
 
   // ── Period & verification state ──────────────────────────────────────────────
   const [quantityTonnes, setQuantityTonnes] = useState(
@@ -426,6 +438,8 @@ export function CbamProductCard({
     setFactorRoute(product.route);
     setSupplierName("");
     setEvidenceNote("");
+    setShowAdvancedInput(false);
+    setShowManualInput(false);
   };
 
   const startEditInput = (inp: CbamInputDto) => {
@@ -444,7 +458,42 @@ export function CbamProductCard({
     setFactorRoute(inp.factorRoute);
     setSupplierName(inp.supplierName);
     setEvidenceNote(inp.evidenceNote);
+    setShowAdvancedInput(true);
+    setShowManualInput(true);
   };
+
+  const addFromBillMut = useMutation({
+    mutationFn: async (draft: BillHelperDraft) => {
+      await addCbamInput(orgId, product.id, {
+        reportingYear: year,
+        inputName: draft.inputName,
+        category: draft.category,
+        emissionScope: draft.emissionScope,
+        unit: draft.unit,
+        quantityPerTonne: Number(draft.quantity),
+        factorKgCo2ePerUnit: Number(draft.factor),
+        sourceType: draft.sourceType,
+        factorSourceLabel: draft.factorSourceLabel,
+        factorRegion: draft.factorRegion,
+        factorRoute: draft.factorRoute,
+        evidenceNote: draft.evidenceNote,
+      });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Input added from bill",
+        description: "Attach the PDF on the new line as evidence.",
+      });
+      resetInputForm();
+      void invalidate();
+    },
+    onError: (err) =>
+      toast({
+        title: "Could not add input from bill",
+        description: errorMessage(err),
+        variant: "destructive",
+      }),
+  });
 
   const saveInputMut = useMutation({
     mutationFn: async () => {
@@ -624,146 +673,179 @@ export function CbamProductCard({
   const pctDefault = totalBySource > 0 ? (s.intensityBySource.default / totalBySource) * 100 : 0;
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 pb-3">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <CardTitle className="text-base">{product.name}</CardTitle>
-            <Badge variant="outline" className="font-mono text-xs">
-              CN {product.cnCode}
-            </Badge>
-            <Badge variant="secondary" className="text-xs">
-              {PERIOD_STATUS_LABEL[product.period?.status ?? "draft"]}
-            </Badge>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {[
-              CBAM_PRODUCT_LABEL[product.productKey],
-              product.productType,
-              CBAM_ROUTE_OPTIONS[product.productKey]?.find((r) => r.value === product.route)
-                ?.label ??
-                product.routeLabel ??
-                product.route,
-              product.facilityName
-                ? `${product.facilityName} (${product.facilityCountry || "India"})`
-                : product.facilityCountry || "India",
-              product.period && product.period.quantityTonnes > 0
-                ? `${product.period.quantityTonnes.toLocaleString()} t exported (${year})`
-                : null,
-            ]
-              .filter((part): part is string => Boolean(part && String(part).trim()))
-              .join(" · ")}
-          </p>
-        </div>
-        {canWrite && (
-          <div className="flex shrink-0 items-center gap-1">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => duplicateProductMut.mutate()}
-              disabled={duplicateProductMut.isPending}
-            >
-              <Copy className="mr-1 h-4 w-4" />
-              {duplicateProductMut.isPending ? "Copying…" : "Duplicate"}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                if (
-                  window.confirm(
-                    `Remove “${product.name}” and its ${year} CBAM inputs, evidence links, and supplier requests?`,
-                  )
-                ) {
-                  removeProductMut.mutate();
-                }
-              }}
-              disabled={removeProductMut.isPending}
-              aria-label={`Remove ${product.name}`}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </div>
-        )}
-      </CardHeader>
-
-      <CardContent className="space-y-5">
-        {/* KPI & Calculator Grid */}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-md border p-3">
-            <p className="text-xs text-muted-foreground">CBAM embedded intensity</p>
-            <p className="mt-1 text-xl font-semibold">
-              {hasData ? `${tonnes(s.intensityKgCo2ePerTonne)} tCO₂e/t` : "—"}
-            </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Direct {tonnes(s.directKgCo2ePerTonne)} + Precursor ind.{" "}
-              {tonnes(s.precursorIndirectKgCo2ePerTonne)}
-            </p>
-          </div>
-
-          <div className="rounded-md border p-3">
-            <p className="text-xs text-muted-foreground">Facility electricity</p>
-            <p className="mt-1 text-xl font-semibold">
-              {s.facilityElectricityKgCo2ePerTonne > 0
-                ? `${tonnes(s.facilityElectricityKgCo2ePerTonne)} tCO₂e/t`
-                : "0.000 tCO₂e/t"}
-            </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              {s.electricityExcludedByAnnexII
-                ? "Excluded from CBAM scope (Annex II info)"
-                : "Included in CBAM scope (CN 2601 12 00)"}
-            </p>
-          </div>
-
-          <div className="rounded-md border p-3">
-            <p className="text-xs text-muted-foreground">Data basis & source split</p>
-            <div className="mt-1 flex items-center gap-2">
-              <Badge variant="secondary">{BASIS_LABEL[s.dataBasis] ?? s.dataBasis}</Badge>
+    <Card className={isPanel ? "rounded-none border-0 border-t shadow-none" : undefined}>
+      {!isPanel && (
+        <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 pb-3">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <CardTitle className="text-base">{product.name}</CardTitle>
+              <Badge variant="outline" className="font-mono text-xs">
+                CN {product.cnCode}
+              </Badge>
+              <Badge variant="secondary" className="text-xs">
+                {PERIOD_STATUS_LABEL[product.period?.status ?? "draft"]}
+              </Badge>
             </div>
-            {totalBySource > 0 && (
-              <>
-                <div className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-muted">
-                  <div className="bg-emerald-600" style={{ width: `${pctVerified}%` }} />
-                  <div className="bg-amber-500" style={{ width: `${pctSupplier}%` }} />
-                  <div className="bg-slate-400" style={{ width: `${pctDefault}%` }} />
-                </div>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  {pctVerified.toFixed(0)}% verified · {pctSupplier.toFixed(0)}% supplier ·{" "}
-                  {pctDefault.toFixed(0)}% default
-                </p>
-              </>
-            )}
-          </div>
-
-          <div className="rounded-md border p-3">
             <p className="text-xs text-muted-foreground">
-              EU Default ({year}, +{Math.round((s.defaults.markup ?? 0) * 100)}%)
+              {[
+                CBAM_PRODUCT_LABEL[product.productKey],
+                product.productType,
+                CBAM_ROUTE_OPTIONS[product.productKey]?.find((r) => r.value === product.route)
+                  ?.label ??
+                  product.routeLabel ??
+                  product.route,
+                product.facilityName
+                  ? `${product.facilityName} (${product.facilityCountry || "India"})`
+                  : product.facilityCountry || "India",
+                product.period && product.period.quantityTonnes > 0
+                  ? `${product.period.quantityTonnes.toLocaleString()} t exported (${year})`
+                  : null,
+              ]
+                .filter((part): part is string => Boolean(part && String(part).trim()))
+                .join(" · ")}
             </p>
-            <p className="mt-1 text-xl font-semibold">
-              {s.defaults.intensityKgCo2ePerTonne !== null
-                ? `${tonnes(s.defaults.intensityKgCo2ePerTonne)} tCO₂e/t`
-                : "—"}
-            </p>
-            {s.differenceKgCo2ePerTonne !== null && hasData ? (
-              <p
-                className={`mt-0.5 text-[11px] font-medium ${
-                  s.differenceKgCo2ePerTonne >= 0 ? "text-emerald-700" : "text-amber-700"
-                }`}
+          </div>
+          {canWrite && (
+            <div className="flex shrink-0 items-center gap-1">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => duplicateProductMut.mutate()}
+                disabled={duplicateProductMut.isPending}
               >
-                {s.differenceKgCo2ePerTonne >= 0 ? "Saves " : "Exceeds default by "}
-                {tonnes(Math.abs(s.differenceKgCo2ePerTonne))} tCO₂e/t
-                {s.annual.differenceTco2e !== null
-                  ? ` (${Math.abs(s.annual.differenceTco2e).toFixed(1)} tCO₂e/yr)`
+                <Copy className="mr-1 h-4 w-4" />
+                {duplicateProductMut.isPending ? "Copying…" : "Duplicate"}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      `Remove “${product.name}” and its ${year} CBAM inputs, evidence links, and supplier requests?`,
+                    )
+                  ) {
+                    removeProductMut.mutate();
+                  }
+                }}
+                disabled={removeProductMut.isPending}
+                aria-label={`Remove ${product.name}`}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
+        </CardHeader>
+      )}
+
+      <CardContent className={`space-y-5 ${isPanel ? "pt-4" : ""}`}>
+        {isPanel ? (
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-md border bg-background px-3 py-2 text-sm">
+            <p>
+              <span className="text-muted-foreground">Intensity </span>
+              <strong>
+                {hasData ? `${tonnes(s.intensityKgCo2ePerTonne)} tCO₂e/t` : "EU default for now"}
+              </strong>
+              {hasData && (
+                <span className="text-xs text-muted-foreground">
+                  {" "}
+                  (direct {tonnes(s.directKgCo2ePerTonne)} + ind.{" "}
+                  {tonnes(s.precursorIndirectKgCo2ePerTonne)})
+                </span>
+              )}
+            </p>
+            {s.defaults.intensityKgCo2ePerTonne !== null && (
+              <p className="text-xs text-muted-foreground">
+                EU default {tonnes(s.defaults.intensityKgCo2ePerTonne)} tCO₂e/t (+
+                {Math.round((s.defaults.markup ?? 0) * 100)}%)
+                {s.differenceKgCo2ePerTonne !== null && hasData
+                  ? s.differenceKgCo2ePerTonne >= 0
+                    ? ` · saves ${tonnes(s.differenceKgCo2ePerTonne)}/t`
+                    : ` · ${tonnes(Math.abs(s.differenceKgCo2ePerTonne))}/t above default`
                   : ""}
               </p>
-            ) : (
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                {s.defaults.countryApplied ?? "IR (EU) 2026/1740"}
-                {s.defaults.fallbackApplied ? " (fallback)" : ""}
-              </p>
             )}
+            <Badge variant="secondary" className="text-[10px]">
+              {BASIS_LABEL[s.dataBasis] ?? s.dataBasis}
+            </Badge>
           </div>
-        </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-md border p-3">
+              <p className="text-xs text-muted-foreground">CBAM embedded intensity</p>
+              <p className="mt-1 text-xl font-semibold">
+                {hasData ? `${tonnes(s.intensityKgCo2ePerTonne)} tCO₂e/t` : "—"}
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                Direct {tonnes(s.directKgCo2ePerTonne)} + Precursor ind.{" "}
+                {tonnes(s.precursorIndirectKgCo2ePerTonne)}
+              </p>
+            </div>
+
+            <div className="rounded-md border p-3">
+              <p className="text-xs text-muted-foreground">Facility electricity</p>
+              <p className="mt-1 text-xl font-semibold">
+                {s.facilityElectricityKgCo2ePerTonne > 0
+                  ? `${tonnes(s.facilityElectricityKgCo2ePerTonne)} tCO₂e/t`
+                  : "0.000 tCO₂e/t"}
+              </p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                {s.electricityExcludedByAnnexII
+                  ? "Excluded from CBAM scope (Annex II info)"
+                  : "Included in CBAM scope (CN 2601 12 00)"}
+              </p>
+            </div>
+
+            <div className="rounded-md border p-3">
+              <p className="text-xs text-muted-foreground">Data basis & source split</p>
+              <div className="mt-1 flex items-center gap-2">
+                <Badge variant="secondary">{BASIS_LABEL[s.dataBasis] ?? s.dataBasis}</Badge>
+              </div>
+              {totalBySource > 0 && (
+                <>
+                  <div className="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-muted">
+                    <div className="bg-emerald-600" style={{ width: `${pctVerified}%` }} />
+                    <div className="bg-amber-500" style={{ width: `${pctSupplier}%` }} />
+                    <div className="bg-slate-400" style={{ width: `${pctDefault}%` }} />
+                  </div>
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    {pctVerified.toFixed(0)}% verified · {pctSupplier.toFixed(0)}% supplier ·{" "}
+                    {pctDefault.toFixed(0)}% default
+                  </p>
+                </>
+              )}
+            </div>
+
+            <div className="rounded-md border p-3">
+              <p className="text-xs text-muted-foreground">
+                EU Default ({year}, +{Math.round((s.defaults.markup ?? 0) * 100)}%)
+              </p>
+              <p className="mt-1 text-xl font-semibold">
+                {s.defaults.intensityKgCo2ePerTonne !== null
+                  ? `${tonnes(s.defaults.intensityKgCo2ePerTonne)} tCO₂e/t`
+                  : "—"}
+              </p>
+              {s.differenceKgCo2ePerTonne !== null && hasData ? (
+                <p
+                  className={`mt-0.5 text-[11px] font-medium ${
+                    s.differenceKgCo2ePerTonne >= 0 ? "text-emerald-700" : "text-amber-700"
+                  }`}
+                >
+                  {s.differenceKgCo2ePerTonne >= 0 ? "Saves " : "Exceeds default by "}
+                  {tonnes(Math.abs(s.differenceKgCo2ePerTonne))} tCO₂e/t
+                  {s.annual.differenceTco2e !== null
+                    ? ` (${Math.abs(s.annual.differenceTco2e).toFixed(1)} tCO₂e/yr)`
+                    : ""}
+                </p>
+              ) : (
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {s.defaults.countryApplied ?? "IR (EU) 2026/1740"}
+                  {s.defaults.fallbackApplied ? " (fallback)" : ""}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Legal Fallback Notice */}
         {s.defaults.fallbackReason && (
@@ -954,196 +1036,272 @@ export function CbamProductCard({
             )}
 
             {canWrite && (
-              <form
-                className="space-y-3 rounded-md border bg-muted/20 p-3.5"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (inputFormValid) saveInputMut.mutate();
-                }}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {editingInputId ? "Update input / upgrade to actual" : "Add input, precursor, fuel or electricity"}
-                  </p>
-                  {editingInputId && (
-                    <Button type="button" variant="ghost" size="sm" onClick={resetInputForm}>
-                      Cancel edit
-                    </Button>
-                  )}
-                </div>
-
-                {!editingInputId && matchingFactors.length > 0 && (
-                  <div className="space-y-1.5">
-                    <Label className="flex items-center gap-1.5 text-xs">
-                      <Zap className="h-3.5 w-3.5 text-primary" />
-                      CBAM-grade factor library preset (source, route, region &amp; default/actual flag)
-                    </Label>
-                    <Select value={presetId} onValueChange={applyPreset}>
-                      <SelectTrigger className="bg-background">
-                        <SelectValue placeholder="Choose a CBAM-grade factor preset or enter custom values below…" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {matchingFactors.map((f) => (
-                          <SelectItem key={f.id} value={f.id}>
-                            [{f.flag.toUpperCase()}] {f.name} — {f.factorKgCo2ePerUnit} kgCO₂e/{f.unit} ({f.region})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+              <div className="space-y-3">
+                {!editingInputId && (
+                  <CbamBillToInputHelper
+                    productName={product.name}
+                    productRoute={product.route}
+                    facilityCountry={product.facilityCountry || "India"}
+                    matchingFactors={matchingFactors}
+                    defaultTonnes={product.period?.quantityTonnes ?? null}
+                    defaultOpen={product.inputs.length === 0}
+                    busy={addFromBillMut.isPending}
+                    onApply={(draft) => addFromBillMut.mutate(draft)}
+                  />
                 )}
 
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`in-name-${product.id}`}>Input or energy *</Label>
-                    <Input
-                      id={`in-name-${product.id}`}
-                      placeholder="e.g. Hot metal, DRI, Grid electricity"
-                      value={inputName}
-                      onChange={(e) => setInputName(e.target.value)}
-                    />
-                  </div>
+                {!editingInputId && !showManualInput && (
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-primary hover:underline"
+                    onClick={() => setShowManualInput(true)}
+                  >
+                    Or enter a line yourself (no bill maths)
+                  </button>
+                )}
 
-                  <div className="space-y-1.5">
-                    <Label>Category *</Label>
-                    <Select
-                      value={category}
-                      onValueChange={(v) => {
-                        const nextCat = v as CbamInputCategory;
-                        setCategory(nextCat);
-                        setEmissionScope(defaultScopeForCategory(nextCat));
-                      }}
-                    >
-                      <SelectTrigger className="bg-background">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="precursor">Precursor</SelectItem>
-                        <SelectItem value="process_fuel">Process fuel</SelectItem>
-                        <SelectItem value="electricity_grid">Grid electricity</SelectItem>
-                        <SelectItem value="electricity_captive">Captive electricity</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`in-qty-${product.id}`}>Quantity per tonne *</Label>
-                    <Input
-                      id={`in-qty-${product.id}`}
-                      inputMode="decimal"
-                      placeholder="e.g. 0.95"
-                      value={quantity}
-                      onChange={(e) => setQuantity(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`in-unit-${product.id}`}>Unit *</Label>
-                    <Input
-                      id={`in-unit-${product.id}`}
-                      placeholder="t, kWh, GJ, Nm3"
-                      value={unit}
-                      onChange={(e) => setUnit(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`in-factor-${product.id}`}>Emission factor (kgCO₂e/unit) *</Label>
-                    <Input
-                      id={`in-factor-${product.id}`}
-                      inputMode="decimal"
-                      placeholder="e.g. 2100"
-                      value={factor}
-                      onChange={(e) => setFactor(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label>Data flag *</Label>
-                    <Select
-                      value={sourceType}
-                      onValueChange={(v) => setSourceType(v as CbamSourceType)}
-                    >
-                      <SelectTrigger className="bg-background">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="actual_verified">Verified actual</SelectItem>
-                        <SelectItem value="supplier_declared">Supplier declared</SelectItem>
-                        <SelectItem value="default">Standard default</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`in-src-${product.id}`}>Factor source *</Label>
-                    <Input
-                      id={`in-src-${product.id}`}
-                      placeholder="e.g. CEA v21.0, MoEFCC CCTS"
-                      value={factorSourceLabel}
-                      onChange={(e) => setFactorSourceLabel(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`in-reg-${product.id}`}>Region / Route</Label>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <Input
-                        id={`in-reg-${product.id}`}
-                        placeholder="India"
-                        value={factorRegion}
-                        onChange={(e) => setFactorRegion(e.target.value)}
-                      />
-                      <Input
-                        placeholder={product.route}
-                        value={factorRoute}
-                        onChange={(e) => setFactorRoute(e.target.value)}
-                      />
+                {(editingInputId || showManualInput) && (
+                <form
+                  className="space-y-3 rounded-md border bg-muted/20 p-3.5"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (inputFormValid) saveInputMut.mutate();
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      {editingInputId
+                        ? "Update this line"
+                        : "Add what went into this product"}
+                    </p>
+                    <div className="flex items-center gap-1">
+                      {editingInputId && (
+                        <Button type="button" variant="ghost" size="sm" onClick={resetInputForm}>
+                          Cancel edit
+                        </Button>
+                      )}
+                      {!editingInputId && showManualInput && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            resetInputForm();
+                            setShowManualInput(false);
+                          }}
+                        >
+                          Hide
+                        </Button>
+                      )}
                     </div>
                   </div>
 
-                  {sourceType === "supplier_declared" ? (
-                    <div className="space-y-1.5 sm:col-span-2 lg:col-span-4">
-                      <Label htmlFor={`in-supplier-${product.id}`}>Supplier name *</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Pick a ready-made option, then enter how much you used per tonne — the CO₂
+                    factor comes with the option.
+                  </p>
+
+                  {!editingInputId && matchingFactors.length > 0 && (
+                    <div className="space-y-1.5">
+                      <Label className="flex items-center gap-1.5 text-xs">
+                        <Zap className="h-3.5 w-3.5 text-primary" />
+                        Ready-made option (recommended)
+                      </Label>
+                      <Select value={presetId} onValueChange={applyPreset}>
+                        <SelectTrigger className="bg-background">
+                          <SelectValue placeholder="e.g. Grid electricity, DRI, pig iron, coke…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {matchingFactors.map((f) => (
+                            <SelectItem key={f.id} value={f.id}>
+                              {f.name} — {f.factorKgCo2ePerUnit} kgCO₂e/{f.unit}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`in-name-${product.id}`}>What did you use? *</Label>
                       <Input
-                        id={`in-supplier-${product.id}`}
-                        placeholder="e.g. Raipur Sponge Iron Pvt Ltd"
-                        value={supplierName}
-                        onChange={(e) => setSupplierName(e.target.value)}
+                        id={`in-name-${product.id}`}
+                        placeholder="e.g. Hot metal, DRI, Grid electricity"
+                        value={inputName}
+                        onChange={(e) => setInputName(e.target.value)}
                       />
                     </div>
-                  ) : (
-                    <div className="space-y-1.5 sm:col-span-2 lg:col-span-4">
-                      <Label htmlFor={`in-evidence-${product.id}`}>
-                        {sourceType === "actual_verified"
-                          ? "Evidence / measurement reference *"
-                          : "Default factor note"}
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`in-qty-${product.id}`}>
+                        How much per tonne of {product.name}? *
                       </Label>
                       <Input
-                        id={`in-evidence-${product.id}`}
-                        placeholder="e.g. Plant meter log Q4, electricity invoice series"
-                        value={evidenceNote}
-                        onChange={(e) => setEvidenceNote(e.target.value)}
+                        id={`in-qty-${product.id}`}
+                        inputMode="decimal"
+                        placeholder="e.g. 0.95 or 355 (kWh)"
+                        value={quantity}
+                        onChange={(e) => setQuantity(e.target.value)}
                       />
                     </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`in-unit-${product.id}`}>Unit *</Label>
+                      <Input
+                        id={`in-unit-${product.id}`}
+                        placeholder="t, kWh, kg, L"
+                        value={unit}
+                        onChange={(e) => setUnit(e.target.value)}
+                      />
+                    </div>
+
+                    {sourceType === "supplier_declared" ? (
+                      <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
+                        <Label htmlFor={`in-supplier-${product.id}`}>Supplier name *</Label>
+                        <Input
+                          id={`in-supplier-${product.id}`}
+                          placeholder="e.g. Raipur Sponge Iron Pvt Ltd"
+                          value={supplierName}
+                          onChange={(e) => setSupplierName(e.target.value)}
+                        />
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
+                        <Label htmlFor={`in-evidence-${product.id}`}>
+                          {sourceType === "actual_verified"
+                            ? "Where does this number come from? (bill / meter) *"
+                            : "Short note on this default"}
+                        </Label>
+                        <Input
+                          id={`in-evidence-${product.id}`}
+                          placeholder="e.g. MSEB Mar 2026 bill, plant meter Q1"
+                          value={evidenceNote}
+                          onChange={(e) => setEvidenceNote(e.target.value)}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-primary hover:underline"
+                    onClick={() => setShowAdvancedInput((v) => !v)}
+                  >
+                    {showAdvancedInput
+                      ? "Hide expert fields (category, factor, source)"
+                      : "Show expert fields (category, factor, source)"}
+                  </button>
+
+                  {showAdvancedInput && (
+                    <div className="grid gap-3 rounded-md border bg-background/60 p-3 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="space-y-1.5">
+                        <Label>Category *</Label>
+                        <Select
+                          value={category}
+                          onValueChange={(v) => {
+                            const nextCat = v as CbamInputCategory;
+                            setCategory(nextCat);
+                            setEmissionScope(defaultScopeForCategory(nextCat));
+                          }}
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="precursor">Bought material (precursor)</SelectItem>
+                            <SelectItem value="process_fuel">Fuel / reducing agent</SelectItem>
+                            <SelectItem value="electricity_grid">Grid electricity</SelectItem>
+                            <SelectItem value="electricity_captive">Captive electricity</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor={`in-factor-${product.id}`}>
+                          CO₂ factor (kgCO₂e per unit) *
+                        </Label>
+                        <Input
+                          id={`in-factor-${product.id}`}
+                          inputMode="decimal"
+                          placeholder="Filled by ready-made option"
+                          value={factor}
+                          onChange={(e) => setFactor(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label>Where the number came from *</Label>
+                        <Select
+                          value={sourceType}
+                          onValueChange={(v) => setSourceType(v as CbamSourceType)}
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="actual_verified">From our plant / bills</SelectItem>
+                            <SelectItem value="supplier_declared">From a supplier</SelectItem>
+                            <SelectItem value="default">Standard default</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor={`in-src-${product.id}`}>Factor source label *</Label>
+                        <Input
+                          id={`in-src-${product.id}`}
+                          placeholder="e.g. CEA v21.0"
+                          value={factorSourceLabel}
+                          onChange={(e) => setFactorSourceLabel(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label htmlFor={`in-reg-${product.id}`}>Region / Route</Label>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <Input
+                            id={`in-reg-${product.id}`}
+                            placeholder="India"
+                            value={factorRegion}
+                            onChange={(e) => setFactorRegion(e.target.value)}
+                          />
+                          <Input
+                            placeholder={product.route}
+                            value={factorRoute}
+                            onChange={(e) => setFactorRoute(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                    </div>
                   )}
-                </div>
 
-                {genericFactorBlocked && (
-                  <p className="text-xs text-destructive">
-                    Generic DEFRA corporate factors (steel_virgin, aluminum_virgin) cannot be used in CBAM.
-                  </p>
+                  {!showAdvancedInput && factor && (
+                    <p className="text-xs text-muted-foreground">
+                      Using factor <strong>{factor} kgCO₂e/{unit || "unit"}</strong>
+                      {factorSourceLabel ? ` (${factorSourceLabel})` : ""}. Open expert fields only if
+                      you need to change it.
+                    </p>
+                  )}
+
+                  {genericFactorBlocked && (
+                    <p className="text-xs text-destructive">
+                      Generic DEFRA corporate factors (steel_virgin, aluminum_virgin) cannot be used in
+                      CBAM.
+                    </p>
+                  )}
+
+                  <Button type="submit" size="sm" disabled={!inputFormValid || saveInputMut.isPending}>
+                    <Plus className="mr-1 h-4 w-4" />
+                    {saveInputMut.isPending
+                      ? "Saving…"
+                      : editingInputId
+                        ? "Save changes"
+                        : "Add input"}
+                  </Button>
+                </form>
                 )}
-
-                <Button type="submit" size="sm" disabled={!inputFormValid || saveInputMut.isPending}>
-                  <Plus className="mr-1 h-4 w-4" />
-                  {saveInputMut.isPending
-                    ? "Saving…"
-                    : editingInputId
-                      ? "Save changes"
-                      : "Add input"}
-                </Button>
-              </form>
+              </div>
             )}
           </TabsContent>
 
@@ -1362,9 +1520,17 @@ export function CbamProductCard({
                       variant="outline"
                       size="sm"
                       className="h-7"
-                      onClick={() => {
-                        void navigator.clipboard?.writeText(lastInviteLink);
-                        toast({ title: "Supplier link copied" });
+                      onClick={async () => {
+                        const ok = await copyText(lastInviteLink);
+                        toast(
+                          ok
+                            ? { title: "Supplier link copied" }
+                            : {
+                                title: "Could not copy",
+                                description: "Select the link above and copy it manually.",
+                                variant: "destructive",
+                              },
+                        );
                       }}
                     >
                       <Copy className="mr-1 h-3 w-3" />
@@ -1398,6 +1564,17 @@ export function CbamProductCard({
                         {req.precursorCnCode ? ` (CN ${req.precursorCnCode})` : ""} ·{" "}
                         {req.supplierEmail}
                       </p>
+                      {req.status === "submitted" &&
+                        req.submittedDirectKgCo2ePerUnit === null && (
+                          <p className="text-xs text-amber-700 dark:text-amber-400">
+                            Supplier replied without a kgCO₂e number
+                            {req.submittedInstallation
+                              ? ` · plant: ${req.submittedInstallation}`
+                              : ""}
+                            {req.submittedNotes ? ` · ${req.submittedNotes}` : ""}. Follow up for an
+                            intensity before applying.
+                          </p>
+                        )}
                       {req.submittedDirectKgCo2ePerUnit !== null && (
                         <p className="text-xs text-foreground">
                           Submitted:{" "}
@@ -1411,11 +1588,29 @@ export function CbamProductCard({
                           {req.submittedVerificationRef ? ` · Ref: ${req.submittedVerificationRef}` : ""}
                         </p>
                       )}
+                      {(req.evidenceAttachments?.length ?? 0) > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          {req.evidenceAttachments.map((ev) => (
+                            <a
+                              key={ev.id}
+                              href={cbamSupplierEvidenceContentUrl(orgId, ev.id)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded border bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-primary hover:underline"
+                              title={ev.originalFilename}
+                            >
+                              {ev.title || ev.originalFilename}
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     {canWrite && (
                       <div className="flex items-center gap-2">
-                        {req.status === "submitted" && (
+                        {req.status === "submitted" &&
+                          req.submittedDirectKgCo2ePerUnit !== null && (
                           <Button
                             type="button"
                             size="sm"
