@@ -200,7 +200,7 @@ export default function SettingsUsers() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      {isAdmin && member.status === "active" ? (
+                      {isAdmin && member.status === "active" && member.id !== user?.id ? (
                         <Select
                           value={member.role}
                           onValueChange={(next) =>
